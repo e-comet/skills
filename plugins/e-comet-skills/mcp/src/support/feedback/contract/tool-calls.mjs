@@ -47,4 +47,9 @@ export const REMOTE_E_COMET_TOOL_NAMES = [
     'campaign_budget_history',
     'order_feed',
     'product_catalog',
+    'campaign_tasks',
+    'submit_campaign_tasks',
+    'create_campaigns',
+    'retry_campaign_tasks',
+    'product_stock',
 ];
