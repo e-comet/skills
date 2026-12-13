@@ -52,3 +52,12 @@ buttons or their exact dates. If calendar access is unconfirmed, ask the seller 
 If a write may have happened, preserve the full article set, company, dates, requested `sizeDetails` and pinned file status. Use the existing workbook
 link or the same WB file in `Загрузки`. Use company history if only the comparison may have been created. A new order
 needs the seller's specific decision. Continue a running job with its existing `runId`.
+
+## Existing Ozon workbook
+
+For `ozon_market_workbook` use a Windows, macOS or Linux desktop. Linux requires system Zenity.
+The user selects a readable seven-day XLSX up to
+2 MiB and confirms the destination account. Stop on cancellation. Follow the selection or confirmation message
+on failure. For uncertain exchange or upload use remote finish with the original upload_id. Only upload_required
+permits another send with the same selection. If selection expired, ask before selecting again. At the retry
+limit check finish and report the outcome. No browser job, extension or Seller login is needed.

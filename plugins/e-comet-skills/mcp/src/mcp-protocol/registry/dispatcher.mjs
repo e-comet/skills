@@ -112,13 +112,14 @@ registerTools = (_registry) => [], }) => {
             const tool = toolHandlers.get(name);
             if (!tool)
                 throw new TypeError(`No handler for the listed tool ${name}.`);
-            if (!tool.needsBridge) {
+            if (!tool.needsBridge && !tool.longRunning) {
                 await tool.run(id, args);
                 return;
             }
             // Before the handler runs, so the first call starts a connect attempt rather than waiting for the next
             // re-list — including the signed-call forms that return early, before they ever reach ensureBroker.
-            kick();
+            if (tool.needsBridge)
+                kick();
             await callWithHandoff(runs, sendMcpResult, id, name, (key) => tool.run(key, args));
         },
     });

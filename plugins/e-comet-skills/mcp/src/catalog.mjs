@@ -1,5 +1,6 @@
 import { describeToolContractTool, runResultTool } from './mcp-protocol/generic-tools.mjs';
 import { contract as ozonAnalyticsReport } from './ozon-seller/contract/analytics-report.contract.mjs';
+import { contract as marketWorkbook } from './ozon-seller/contract/market.contract.mjs';
 import { contract as ozonPromotionReport } from './ozon-seller/contract/promotion-report.contract.mjs';
 import { contract as ozonPromotionReports } from './ozon-seller/contract/promotion-reports.contract.mjs';
 import { contract as ozonSearchPositions } from './ozon-seller/contract/search-positions.contract.mjs';
@@ -36,6 +37,7 @@ const CONTEXT_CONTRACTS = [
     ozonPromotionReports,
     ozonAnalyticsReport,
     ozonSearchPositions,
+    marketWorkbook,
 ];
 // The tools whose complete contract describe_e_comet_tool serves: the signed tools, authorized by browser_job, and the
 // feedback tools, granted by report_issue.

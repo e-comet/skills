@@ -169,3 +169,13 @@ Prescribing reinstall, login, opening WB, protection changes, or hook trust from
 version as the cause without a typed version failure; treating a registered tab as operational readiness; treating
 doctor output as host installation or enablement proof; offering a bug report for a user prerequisite from the
 Household cases table; repeating `browser_job` after `BROWSER_JOB_HANDOFF_REQUIRED`.
+
+## Uploading «Товары на Ozon»
+
+Use the desktop picker on Windows, macOS or Linux with system Zenity.
+Select the original seven-day XLSX up to 2 MiB. Confirm the file and destination on the
+computer. Stop on cancellation. Follow the specific message for a failed selection or confirmation. After an
+interrupted exchange or transfer check the same upload with finish, even if the desktop has restarted. Wait
+while pending. Retry send only on upload_required with the same selection and job. At the retry limit report the
+last known result. If the selection has expired, ask before choosing again. Browser or extension repairs do not
+apply to an existing file.

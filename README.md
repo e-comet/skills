@@ -212,6 +212,7 @@ codex plugin add e-comet-skills@e-comet-skills
 - \[Ozon\] Места ваших товаров в поиске Ozon по фразам
 - \[Ozon\] Отчёты по продвижению из ЛК Ozon Seller за период (XLSX)
 - \[Ozon\] Общая аналитика из ЛК Ozon Seller за период или по дням (XLSX)
+- \[Ozon\] Загрузка отчётов «Товары на Ozon» за 7 дней из XLSX и сравнение данных за разные даты
 
 <details>
 <summary>Примеры</summary>

@@ -62,4 +62,6 @@ export const REMOTE_E_COMET_TOOL_NAMES = [
     'update_autopilot_merge_comments',
     'delete_autopilots',
     'reset_autopilots',
+    'upload_ozon_market_report',
+    'query_ozon_market_reports',
 ];

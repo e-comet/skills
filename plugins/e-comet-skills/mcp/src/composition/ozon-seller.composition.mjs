@@ -1,11 +1,13 @@
 import { resourceLinkResult } from '../mcp-protocol/results/serialize.mjs';
 import { validateAuthorizedJobLimits as validateOzonJobLimits } from '../ozon-seller/application/job-limits.mjs';
 import { createAuthorize } from '../ozon-seller/in/mcp/authorize.mjs';
+import { createMarketTool } from '../ozon-seller/in/mcp/market.tool.mjs';
 import { createPackageTool } from '../ozon-seller/in/mcp/package.tool.mjs';
 import { createPromotionReportTool } from '../ozon-seller/in/mcp/promotion-report.tool.mjs';
 import { createSearchPositionsTool } from '../ozon-seller/in/mcp/search-positions.tool.mjs';
 import { createArtifacts } from '../ozon-seller/out/artifacts/xlsx.mjs';
 import { createAuthorization } from '../ozon-seller/out/extension/authorization.mjs';
+import { marketTransfer } from '../ozon-seller/out/market/transfer.mjs';
 import { isRecord } from '../shared/values.mjs';
 import { validateAuthorizedJobLimits as validateBuyerJobLimits } from '../wb-client/application/job-limits.mjs';
 import { BUYER_JOB_TYPES } from '../wb-client/domain/constants/descriptors.const.mjs';
@@ -75,5 +77,6 @@ export const ozonSellerTools = (registry, { getBridgeStatus, ensureBroker, reque
             createPackageTool({ ...shared, family: 'analytics', answer: registry.answer('ozon_seller_analytics_report'), ozonPackage }),
         ],
         ['ozon_search_positions', createSearchPositionsTool({ ...shared, answer: registry.answer('ozon_search_positions'), ozonPackage })],
+        ['ozon_market_workbook', createMarketTool(registry, marketTransfer)],
     ];
 };
