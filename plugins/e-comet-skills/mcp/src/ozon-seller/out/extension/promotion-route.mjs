@@ -12,9 +12,9 @@ export const createOzonPromotionRoute = ({ connections, sendExtension, }) => {
                 businessPayload: { periods: items },
                 name: 'promotion report packages',
             }
-            : family === 'analytics'
+            : family === 'analytics' || family === 'bestsellers'
                 ? {
-                    ready: connections.extensionOzonAnalyticsReady,
+                    ready: family === 'bestsellers' ? connections.extensionOzonBestsellersReady : connections.extensionOzonAnalyticsReady,
                     operationType: MESSAGE_TYPES.ozonAnalyticsOperation,
                     businessPayload: { reports: items },
                     name: 'analytics report packages',

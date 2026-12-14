@@ -6,7 +6,7 @@ import { safeExternalToolError } from './sanitize.mjs';
 import { bridgeCauseError } from '../cause.mjs';
 import { markRequestNotSent, ToolExecutionError } from '../../shared/coded-error.mjs';
 import { hasOnlyOwnKeys, isNonNegativeSafeInteger, isOneOf, isRecord } from '../../shared/values.mjs';
-import { DIAGNOSTIC_SNAPSHOT_CAPABILITY, DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY, EXTENSION_TO_CLIENT_MESSAGE_TYPES, localMessage, MESSAGE_TYPES, OZON_ANALYTICS_CAPABILITY, OZON_PROMOTION_CAPABILITY, OZON_PROMOTION_PACKAGE_CAPABILITY, OZON_SEARCH_POSITIONS_CAPABILITY, PENDING_UPDATE_VERSION_PATTERN, SELLER_CARD_COMPARISON_CAPABILITY, SELLER_LIST_ORGS_CAPABILITY, } from '../../transport/extension/wire.mjs';
+import { DIAGNOSTIC_SNAPSHOT_CAPABILITY, DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY, EXTENSION_TO_CLIENT_MESSAGE_TYPES, localMessage, MESSAGE_TYPES, OZON_ANALYTICS_CAPABILITY, OZON_BESTSELLERS_CAPABILITY, OZON_PROMOTION_CAPABILITY, OZON_PROMOTION_PACKAGE_CAPABILITY, OZON_SEARCH_POSITIONS_CAPABILITY, PENDING_UPDATE_VERSION_PATTERN, SELLER_CARD_COMPARISON_CAPABILITY, SELLER_LIST_ORGS_CAPABILITY, } from '../../transport/extension/wire.mjs';
 import { parseBrowserJobRejection } from '../../transport/failures/rejection.mjs';
 // The frame checks the family validators share.
 export const MAX_ID_LENGTH = 128;
@@ -148,6 +148,7 @@ export const createSessionMessages = ({ connections, requestBroker, log, broadca
             ozonSellerPromotionReportSupported: capabilities.includes(OZON_PROMOTION_CAPABILITY),
             ozonSellerPromotionReportsSupported: capabilities.includes(OZON_PROMOTION_PACKAGE_CAPABILITY),
             ozonSellerAnalyticsReportSupported: capabilities.includes(OZON_ANALYTICS_CAPABILITY),
+            ozonSellerBestsellersReportSupported: capabilities.includes(OZON_BESTSELLERS_CAPABILITY),
             ozonSearchPositionsSupported: capabilities.includes(OZON_SEARCH_POSITIONS_CAPABILITY),
             diagnosticSnapshotSupported: capabilities.includes(DIAGNOSTIC_SNAPSHOT_CAPABILITY),
             diagnosticSnapshotV2Supported: capabilities.includes(DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY),

@@ -1,3 +1,4 @@
+import { categorySuggestions } from '../../domain/policies/bestsellers.policy.mjs';
 import { MAX_ID_LENGTH } from '../../../bridge/broker/messages.mjs';
 import { MAX_OZON_REPORT_PACKAGE_ITEMS } from '../../domain/constants/limits.const.mjs';
 import { safeOzonPromotionToolError } from '../../domain/converters/errors.converter.mjs';
@@ -112,6 +113,7 @@ const isValidIndexedOzonResult = (value, family) => {
     return (hasOnlyOwnKeys(error, ['code', 'stage', 'retryable', 'message', 'details']) &&
         (!Object.hasOwn(error, 'details') ||
             (!skipped && isOzonAnalyticsTerminalDetails(error.code, error.details)) ||
+            (!skipped && value.itemIndex === 0 && categorySuggestions(error.code, error.details) !== undefined) ||
             isOzonExecutionInterruptionDetails(error.code, error.details)) &&
         typeof error.code === 'string' &&
         OZON_ANALYTICS_TERMINAL_CODE_STAGES[error.code] === error.stage &&

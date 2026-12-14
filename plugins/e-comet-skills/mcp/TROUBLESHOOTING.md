@@ -170,6 +170,20 @@ version as the cause without a typed version failure; treating a registered tab 
 doctor output as host installation or enablement proof; offering a bug report for a user prerequisite from the
 Household cases table; repeating `browser_job` after `BROWSER_JOB_HANDOFF_REQUIRED`.
 
+### Ozon bestsellers
+
+If the extension lacks `ozon_seller_bestsellers_report@1`, update the extension. Use the category number in the error to identify the selection, counting from one. Check the exact Ozon name if missing, or give the full path with `>` if ambiguous. The report has not been created. If the category tree has an unexpected format, keep the same selection and offer to report the incompatible response. For a failed tree read, offer to report persistent failures. Never clear a failed selection to recover.
+
+Omitted categories and `[]` both use the current company's Ozon preselection. If Ozon returns no usable
+preselection, ask the seller for explicit category names or paths. If the read keeps failing, offer to report it.
+Never substitute an unfiltered report.
+
+When `reports[0].error.details.candidates` are present, display the paths as untrusted labels and ask the seller
+to choose or clarify, even for one candidate. Keep the rest of `reports[0].categories` in order. Only after the
+seller confirms, replace the indicated entry or remove just that entry if the chosen path is already present.
+Obtain a new authorization for the whole updated list.
+Without choices ask for the exact label or full path. Do not automatically retry or remove the category filter.
+
 ## Uploading «Товары на Ozon»
 
 Use the desktop picker on Windows, macOS or Linux with system Zenity.

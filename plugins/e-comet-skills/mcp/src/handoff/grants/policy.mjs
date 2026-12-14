@@ -23,6 +23,7 @@ export const LOCAL_TOOL_BY_BROWSER_JOB_TYPE = {
     seller_list_orgs: 'wb_seller_list_orgs',
     ozon_seller_promotion_report: 'ozon_seller_promotion_report',
     ozon_seller_promotion_reports: 'ozon_seller_promotion_reports',
+    ozon_seller_bestsellers_report: 'ozon_seller_bestsellers_report',
     ozon_seller_analytics_report: 'ozon_seller_analytics_report',
     ozon_search_positions: 'ozon_search_positions',
 };

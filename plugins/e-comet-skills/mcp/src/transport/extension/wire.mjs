@@ -72,6 +72,7 @@ export const EXTENSION_TO_CLIENT_MESSAGE_TYPES = [
 ];
 export const OZON_PROMOTION_CAPABILITY = 'ozon_seller_promotion_report@1';
 export const OZON_PROMOTION_PACKAGE_CAPABILITY = 'ozon_seller_promotion_reports@1';
+export const OZON_BESTSELLERS_CAPABILITY = 'ozon_seller_bestsellers_report@1';
 export const OZON_ANALYTICS_CAPABILITY = 'ozon_seller_analytics_report@1';
 // Supported floor for the released singular @1 contract, not the first build that advertised it.
 // Package tools require 1.5.7 separately; raising their floor must not change singular guidance

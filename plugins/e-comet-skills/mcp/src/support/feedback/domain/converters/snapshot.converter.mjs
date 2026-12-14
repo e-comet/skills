@@ -367,6 +367,7 @@ export const selectFeedbackDeviceSnapshot = (status) => {
             ozonSellerPromotionReportSupported: bool(status.extension.ozonSellerPromotionReportSupported),
             ozonSellerPromotionReportsSupported: bool(status.extension.ozonSellerPromotionReportsSupported),
             ozonSellerAnalyticsReportSupported: bool(status.extension.ozonSellerAnalyticsReportSupported),
+            ozonSellerBestsellersReportSupported: bool(status.extension.ozonSellerBestsellersReportSupported),
             ozonSearchPositionsSupported: bool(status.extension.ozonSearchPositionsSupported),
         })
         : undefined;

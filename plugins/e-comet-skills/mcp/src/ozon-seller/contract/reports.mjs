@@ -41,11 +41,12 @@ const ozonExecutionInterruptionDetailsSchema = objectUnion(object({ phase: { typ
     phase: { type: 'string', enum: ['polling', 'downloading', 'streaming'] },
     createOutcome: { type: 'string', enum: ['not_started', 'confirmed'] },
 }, ['phase', 'createOutcome']));
-export const ozonPackageError = (codeStages, analytics = false) => objectUnion(...Object.entries(codeStages).map(([code, stage]) => object({
+export const ozonPackageError = (codeStages, analytics = false, preflightDetails) => objectUnion(...Object.entries(codeStages).map(([code, stage]) => object({
     code: { const: code },
     message: { type: 'string', minLength: 1, maxLength: 500 },
     stage: { const: stage },
     retryable: { const: false },
+    ...(preflightDetails && code === 'PREFLIGHT_FAILED' ? { details: preflightDetails } : {}),
     ...(analytics && code === 'REPORT_TERMINAL_FAILURE'
         ? {
             details: object({
@@ -61,8 +62,8 @@ export const promotionPeriodFields = {
     dateFrom: canonicalDateProperty,
     dateTo: canonicalDateProperty,
 };
-export const packageItemSchemas = (fields, artifactSchema, errorSchema) => {
-    fields = { ...fields, itemIndex: { type: 'integer', minimum: 0, maximum: MAX_OZON_REPORT_PACKAGE_ITEMS - 1 } };
+export const packageItemSchemas = (fields, artifactSchema, errorSchema, maxItems = MAX_OZON_REPORT_PACKAGE_ITEMS) => {
+    fields = { ...fields, itemIndex: { type: 'integer', minimum: 0, maximum: maxItems - 1 } };
     const requiredFields = Object.keys(fields);
     const complete = object({ ...fields, status: { const: 'complete' }, artifact: artifactSchema }, [
         ...requiredFields,
@@ -72,6 +73,7 @@ export const packageItemSchemas = (fields, artifactSchema, errorSchema) => {
     const failed = object({ ...fields, status: { const: 'failed' }, error: errorSchema }, [...requiredFields, 'status', 'error']);
     const skipped = object({ ...fields, status: { const: 'skipped' } }, [...requiredFields, 'status']);
     return {
+        maxItems,
         complete,
         failed,
         skipped,
@@ -90,16 +92,20 @@ export const packageResultSchema = (jobType, propertyName, itemSchemas) => {
         stopReason: skipped ? { type: 'string', enum: OZON_PACKAGE_STOP_REASONS } : { type: 'null' },
         ...(preexecution ? { error: itemSchemas.error } : {}),
     }, ['ok', 'status', 'jobType', propertyName, 'stopReason', ...(preexecution ? ['error'] : [])]);
-    const completeItems = array(itemSchemas.complete, { minItems: 1, maxItems: MAX_OZON_REPORT_PACKAGE_ITEMS });
+    // A single-workbook operation shares report delivery but cannot have a partial package.
+    const { maxItems } = itemSchemas;
+    const completeItems = array(itemSchemas.complete, { minItems: 1, maxItems });
+    if (maxItems === 1)
+        return objectUnion(result(true, 'complete', completeItems), result(false, 'failed', array(itemSchemas.failed, { minItems: 1, maxItems })), result(false, 'failed', array(itemSchemas.skipped, { minItems: 1, maxItems }), true, true), preflightFailureSchema(jobType));
     const partialItems = {
-        ...array(itemSchemas.any, { minItems: 2, maxItems: MAX_OZON_REPORT_PACKAGE_ITEMS }),
+        ...array(itemSchemas.any, { minItems: 2, maxItems }),
         allOf: [
             { contains: itemSchemas.complete, minContains: 1 },
             { contains: itemSchemas.incomplete, minContains: 1 },
         ],
     };
-    const failedItems = array(itemSchemas.incomplete, { minItems: 1, maxItems: MAX_OZON_REPORT_PACKAGE_ITEMS });
-    return objectUnion(result(true, 'complete', completeItems), result(true, 'partial', { ...partialItems, items: objectUnion(itemSchemas.complete, itemSchemas.failed) }), result(true, 'partial', { ...partialItems, contains: itemSchemas.skipped }, true), result(false, 'failed', { ...failedItems, items: itemSchemas.failed }), result(false, 'failed', { ...failedItems, allOf: [{ contains: itemSchemas.skipped }, { contains: itemSchemas.failed }] }, true), result(false, 'failed', array(itemSchemas.skipped, { minItems: 1, maxItems: MAX_OZON_REPORT_PACKAGE_ITEMS }), true, true), preflightFailureSchema(jobType));
+    const failedItems = array(itemSchemas.incomplete, { minItems: 1, maxItems });
+    return objectUnion(result(true, 'complete', completeItems), result(true, 'partial', { ...partialItems, items: objectUnion(itemSchemas.complete, itemSchemas.failed) }), result(true, 'partial', { ...partialItems, contains: itemSchemas.skipped }, true), result(false, 'failed', { ...failedItems, items: itemSchemas.failed }), result(false, 'failed', { ...failedItems, allOf: [{ contains: itemSchemas.skipped }, { contains: itemSchemas.failed }] }, true), result(false, 'failed', array(itemSchemas.skipped, { minItems: 1, maxItems }), true, true), preflightFailureSchema(jobType));
 };
 // Invalid arguments are never echoed: the failure names only the broken rule.
 export const preflightFailureSchema = (jobType) => object({
@@ -114,9 +120,10 @@ export const preflightFailureSchema = (jobType) => object({
         retryable: { const: false },
     }, ['code', 'message', 'stage', 'retryable']),
 }, ['ok', 'status', 'jobType', 'error', 'stopReason']);
-export const ozonScopeGuard = 'e-Comet Ozon tools cover exactly three needs: Ozon Seller promotion analytics reports, Ozon Seller general analytics reports, and Ozon search places of given SKUs for given queries. ' +
-    'When the user asks for any other Ozon report or data (returns, finance, products, traffic, campaigns, orders), no e-Comet Ozon tool applies: ' +
-    'do not call browser_job, do not substitute the nearest tool, and do not run any Ozon tool as a probe; say that only these three exist and ask what the user wants. ';
+export const ozonScopeGuard = 'Signed e-Comet Ozon tools cover exactly four needs: Товары на Ozon (bestsellers), Ozon Seller promotion analytics reports, Ozon Seller general analytics reports, and Ozon search places of given SKUs for given queries. ' +
+    'Uploading an existing XLSX is a separate action without browser_job. ' +
+    'When the user asks for any other Ozon report or data (returns, finance, product management, traffic, campaigns, orders), no e-Comet Ozon tool applies: ' +
+    'do not call browser_job, do not substitute the nearest tool, and do not run any Ozon tool as a probe; explain the supported operations and ask what the user wants. ';
 export const ozonHookInjection = 'The trusted Claude Code or Codex host hook injects the opaque transport-only triggerUrl; model-authored arguments must omit both triggerUrl and trigger_url. ' +
     coworkCopyStep +
     'Never decode, print, edit, or expose that authorization. ';

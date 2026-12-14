@@ -1,3 +1,4 @@
+import { parseBestsellerCategories } from '../domain/policies/bestsellers.policy.mjs';
 import { parseAnalyticsReports } from '../domain/policies/analytics.policy.mjs';
 import { parsePromotionPeriods } from '../domain/policies/package.policy.mjs';
 import { parseOzonPromotionPeriod } from '../domain/policies/promotion.policy.mjs';
@@ -54,6 +55,17 @@ export const validateAuthorizedJobLimits = (authorization, foreignJobs = undefin
             }
             try {
                 parsePromotionPeriods(job.periods);
+            }
+            catch (error) {
+                throw brokenItems(error);
+            }
+            return;
+        }
+        if (grant.jobType === 'ozon_seller_bestsellers_report') {
+            if (!hasExactOwnKeys(job, ['jobId', 'type', 'categories']) || job.type !== 'ozon-seller-bestsellers-report')
+                throw brokenRule('ozon_descriptor', 'Invalid Ozon bestsellers descriptor');
+            try {
+                parseBestsellerCategories(job.categories);
             }
             catch (error) {
                 throw brokenItems(error);

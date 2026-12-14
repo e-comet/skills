@@ -388,6 +388,7 @@ export function createBridgeClientRuntime({ brokerClient, registration, extensio
                         ozonSellerPromotionReportSupported: connections.extensionOzonPromotionReady === true,
                         ozonSellerPromotionReportsSupported: connections.extensionOzonPromotionPackageReady === true,
                         ozonSellerAnalyticsReportSupported: connections.extensionOzonAnalyticsReady === true,
+                        ozonSellerBestsellersReportSupported: connections.extensionOzonBestsellersReady === true,
                         ozonSearchPositionsSupported: connections.extensionOzonSearchPositionsReady === true,
                     }
                     : {}),

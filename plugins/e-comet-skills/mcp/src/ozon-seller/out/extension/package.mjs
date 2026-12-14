@@ -1,3 +1,4 @@
+import { categorySuggestions, parseBestsellerCategories } from '../../domain/policies/bestsellers.policy.mjs';
 import { MAX_OZON_REPORT_PACKAGE_ITEMS, OZON_PROMOTION_OPERATION_MAX_MS } from '../../domain/constants/limits.const.mjs';
 import { normalizeOzonPromotionError, ozonPromotionError } from '../../domain/converters/errors.converter.mjs';
 import { isOzonPackageNotStarted } from '../../domain/converters/package-result.converter.mjs';
@@ -13,6 +14,12 @@ export const OZON_PACKAGE = 'ozon_package';
 // each item ends with one terminal result, which must also match the signed request.
 const OZON_PACKAGE_FAMILIES = {
     promotion: { jobType: 'ozon_seller_promotion_reports', signedItems: signedField('periods') },
+    bestsellers: {
+        jobType: 'ozon_seller_bestsellers_report',
+        signedItems: (job) => isRecord(job) && job.type === 'ozon-seller-bestsellers-report' && hasExactOwnKeys(job, ['type', 'jobId', 'categories'])
+            ? [{ categories: job.categories }]
+            : undefined,
+    },
     analytics: { jobType: 'ozon_seller_analytics_report', signedItems: signedField('reports') },
     positions: {
         jobType: 'ozon_search_positions',
@@ -32,6 +39,18 @@ const exactOzonPackageItemsEqual = (family, requested, signed) => {
     const signedItems = signed;
     if (family === 'positions')
         return requested.every((query, index) => typeof query === 'string' && query === signedItems[index]);
+    if (family === 'bestsellers') {
+        const first = requested[0];
+        const grant = signedItems[0];
+        if (requested.length !== 1 || !isRecord(first) || !hasExactOwnKeys(first, ['categories']) || !isRecord(grant))
+            return false;
+        try {
+            return (JSON.stringify(parseBestsellerCategories(first.categories)) === JSON.stringify(parseBestsellerCategories(grant.categories)));
+        }
+        catch {
+            return false;
+        }
+    }
     const fields = family === 'promotion' ? ['dateFrom', 'dateTo'] : ['dateFrom', 'dateTo', 'breakdown'];
     return requested.every((item, index) => {
         const signedItem = signedItems[index];
@@ -177,6 +196,12 @@ export const createOzonPackage = ({ correlation, route, reservation, }) => {
         const mayFinishStream = pending.state === 'awaiting-result' && status !== 'skipped';
         if (!matchesOzonPackageFrame(pending, family, itemIndex, false) ||
             (!mayFinishStream && !mayFinishWithoutStream && !mayFailDuringStream)) {
+            return rejectInvalidOzonPackageStream(requestId, pending);
+        }
+        // A category choice is only actionable before the create. Preserve an outstanding create's unknown outcome.
+        if ((pending.phase !== 'pre_create' || pending.state !== 'awaiting-item') &&
+            isRecord(error) &&
+            categorySuggestions(error.code, error.details)) {
             return rejectInvalidOzonPackageStream(requestId, pending);
         }
         if (pending.isValidResult?.(itemIndex, result) === false) {
@@ -373,7 +398,8 @@ export const createOzonPackage = ({ correlation, route, reservation, }) => {
         const pending = {
             resolve: () => undefined,
             reject: () => undefined,
-            family,
+            // The grant is distinct. Responses share the existing indexed analytics wire.
+            family: family === 'bestsellers' ? 'analytics' : family,
             resultOnly,
             isValidResult: familySpec.resultValidator?.(authorizationScope.job),
             items,

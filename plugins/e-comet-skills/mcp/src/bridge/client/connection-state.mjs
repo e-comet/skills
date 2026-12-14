@@ -7,6 +7,7 @@ export class ConnectionState {
     extensionOzonPromotionReady = false;
     extensionOzonPromotionPackageReady = false;
     extensionOzonAnalyticsReady = false;
+    extensionOzonBestsellersReady = false;
     extensionOzonSearchPositionsReady = false;
     extensionSellerCardComparisonReady = false;
     extensionSellerListOrgsReady = false;
@@ -30,6 +31,7 @@ export class ConnectionState {
         this.extensionOzonPromotionReady = options.ozonSellerPromotionReportSupported === true;
         this.extensionOzonPromotionPackageReady = options.ozonSellerPromotionReportsSupported === true;
         this.extensionOzonAnalyticsReady = options.ozonSellerAnalyticsReportSupported === true;
+        this.extensionOzonBestsellersReady = options.ozonSellerBestsellersReportSupported === true;
         this.extensionOzonSearchPositionsReady = options.ozonSearchPositionsSupported === true;
         this.extensionSellerCardComparisonReady = options.sellerCardComparisonSupported === true;
         this.extensionSellerListOrgsReady = options.sellerListOrgsSupported === true;
@@ -48,6 +50,7 @@ export class ConnectionState {
         this.extensionOzonPromotionReady = false;
         this.extensionOzonPromotionPackageReady = false;
         this.extensionOzonAnalyticsReady = false;
+        this.extensionOzonBestsellersReady = false;
         this.extensionOzonSearchPositionsReady = false;
         this.extensionSellerCardComparisonReady = false;
         this.extensionSellerListOrgsReady = false;

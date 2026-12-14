@@ -1,3 +1,5 @@
+// A clarification is limited to five paths for one unresolved selection.
+export const MAX_OZON_CATEGORY_CANDIDATES = 5;
 export const MAX_OZON_REPORT_PACKAGE_ITEMS = 50;
 export const OZON_PACKAGE_STOP_REASONS = [
     'authorization_unavailable',

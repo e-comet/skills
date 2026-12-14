@@ -1,4 +1,5 @@
 import { describeToolContractTool, runResultTool } from './mcp-protocol/generic-tools.mjs';
+import { contract as ozonBestsellersReport } from './ozon-seller/contract/bestsellers-report.contract.mjs';
 import { contract as ozonAnalyticsReport } from './ozon-seller/contract/analytics-report.contract.mjs';
 import { contract as marketWorkbook } from './ozon-seller/contract/market.contract.mjs';
 import { contract as ozonPromotionReport } from './ozon-seller/contract/promotion-report.contract.mjs';
@@ -36,6 +37,7 @@ const CONTEXT_CONTRACTS = [
     ozonPromotionReport,
     ozonPromotionReports,
     ozonAnalyticsReport,
+    ozonBestsellersReport,
     ozonSearchPositions,
     marketWorkbook,
 ];
@@ -59,7 +61,7 @@ const directMarketplaceGuidance = "Use these tools for WB/Ozon tasks they cover,
 export const SERVER_INSTRUCTIONS = directMarketplaceGuidance +
     'Choose the typed local tool by intent; do not start with browser_job.\n' +
     'For a selected signed tool, get its full contract via describe_e_comet_tool unless already in this task, before browser_job. Call the local tool once browser_job returns, in a later step. For images, call wb_product_images directly. ' +
-    'Live WB stock/sizes/price/card/description/characteristics: wb_product_card; search ranking/top: wb_search_by_query; search filters: wb_filters_by_query; one article for queries: wb_check_by_query; recommendations: wb_recommendations_by_product; available Seller companies: wb_seller_list_orgs; review export: wb_seller_reviews; compare seller cards and get Excel: wb_seller_card_comparison. Ozon promotion: ozon_seller_promotion_report (one) or ozon_seller_promotion_reports (package); analytics by period/day: ozon_seller_analytics_report; позиции/места товаров в поиске Ozon по фразам: ozon_search_positions. ' +
+    'Live WB stock/sizes/price/card/description/characteristics: wb_product_card; search ranking/top: wb_search_by_query; search filters: wb_filters_by_query; one article for queries: wb_check_by_query; recommendations: wb_recommendations_by_product; available Seller companies: wb_seller_list_orgs; review export: wb_seller_reviews; compare seller cards and get Excel: wb_seller_card_comparison. Ozon promotion: ozon_seller_promotion_report (one) or ozon_seller_promotion_reports (package); analytics by period/day: ozon_seller_analytics_report; download Товары на Ozon: ozon_seller_bestsellers_report; upload an existing XLSX only on explicit request: ozon_market_workbook; позиции/места товаров в поиске Ozon по фразам: ozon_search_positions. ' +
     proactiveFeedbackOffer +
     updateNoticeGuidance +
     hookDiagnosticGuidance +

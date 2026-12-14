@@ -1,3 +1,4 @@
+import { categorySuggestions } from '../domain/policies/bestsellers.policy.mjs';
 import { validateAuthorizedJobLimits } from './job-limits.mjs';
 import { executeOzonReportPackage } from './package.mjs';
 import { ozonDescriptorRejected } from '../domain/converters/errors.converter.mjs';
@@ -11,16 +12,19 @@ import { browserJobRejectionDetails } from '../../transport/failures/rejection.m
 import { artifactRejectedDetails, bridgeCodeDetails, descriptorRuleDetails } from '../../transport/failures/vocabulary.mjs';
 const authorizationRejected = (cause) => new ToolExecutionError('OZON_AUTHORIZATION_REJECTED', 'The signed Ozon analytics authorization does not match this request.', 'authorization', false, { cause });
 // Parse boundary: a failure this process built or the extension sent, read field by field.
-export const safeOzonAnalyticsToolError = (error) => {
+export const safeOzonAnalyticsToolError = (error, categoryCount = 0) => {
     if (error instanceof StorageUnavailableError) {
         return { code: error.code, message: error.message, stage: error.stage, retryable: false };
     }
     const { code, message, details, stage: errorStage, retryable } = isRecord(error) ? error : {};
+    // Dated analytics shares the stream, but only a signed category selection can receive path suggestions.
+    const suggestions = categoryCount > 0 ? categorySuggestions(code, details) : undefined;
     const stage = typeof code === 'string' ? OZON_ANALYTICS_TERMINAL_CODE_STAGES[code] : undefined;
     if (
     // Local ToolExecutionError always owns an initially undefined details field.
     // Absence of evidence must not erase an otherwise known local failure.
     (details !== undefined &&
+        !(suggestions && suggestions.categoryNumber <= categoryCount) &&
         !isOzonAnalyticsTerminalDetails(code, details) &&
         !isOzonExecutionInterruptionDetails(code, details) &&
         !browserJobRejectionDetails(error) &&
@@ -41,6 +45,7 @@ export const safeOzonAnalyticsToolError = (error) => {
         message,
         stage,
         retryable: false,
+        ...(suggestions ? { details: suggestions } : {}),
         ...(isRecord(details) && isOzonAnalyticsTerminalDetails(code, details)
             ? { details: { marketplaceErrorCode: details.marketplaceErrorCode } }
             : {}),
@@ -79,5 +84,28 @@ export const executeOzonAnalyticsJob = async ({ authorization, reports, requestO
         jobBudget,
         artifactName: ({ dateFrom, dateTo, breakdown }) => ozonAnalyticsArtifactName(dateFrom, dateTo, breakdown, grant.issuedAt),
         normalizeError: safeOzonAnalyticsToolError,
+    });
+};
+// One signed selection creates one workbook. The existing analytics transfer owns its status, XLSX and acknowledgements.
+export const executeBestsellersJob = async ({ categories, authorization, now = Date.now, foreignJobs, ...execution }) => {
+    try {
+        validateAuthorizedJobLimits(authorization, foreignJobs);
+        if (!isRecord(authorization) ||
+            authorization.jobType !== 'ozon_seller_bestsellers_report' ||
+            !isRecord(authorization.job) ||
+            JSON.stringify(authorization.job.categories) !== JSON.stringify(categories))
+            throw new Error('Signed Ozon categories do not match');
+    }
+    catch (error) {
+        throw ozonDescriptorRejected(error) ?? authorizationRejected(error);
+    }
+    return executeOzonReportPackage({
+        ...execution,
+        family: 'bestsellers',
+        jobType: 'ozon_seller_bestsellers_report',
+        items: [{ categories }],
+        packageDeadline: ozonPackageDeadline(authorization, now()),
+        artifactName: () => 'ozon-seller-bestsellers.xlsx',
+        normalizeError: (error) => safeOzonAnalyticsToolError(error, categories.length),
     });
 };

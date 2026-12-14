@@ -48,6 +48,9 @@ export const deriveBridgeDiagnostics = (raw) => {
             ...(typeof raw.ozonSellerAnalyticsReportSupported === 'boolean'
                 ? { ozonSellerAnalyticsReportSupported: raw.ozonSellerAnalyticsReportSupported }
                 : {}),
+            ...(typeof raw.ozonSellerBestsellersReportSupported === 'boolean'
+                ? { ozonSellerBestsellersReportSupported: raw.ozonSellerBestsellersReportSupported }
+                : {}),
             ...(typeof raw.ozonSearchPositionsSupported === 'boolean'
                 ? { ozonSearchPositionsSupported: raw.ozonSearchPositionsSupported }
                 : {}),

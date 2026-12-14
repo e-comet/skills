@@ -76,6 +76,10 @@ export const ozonSellerTools = (registry, { getBridgeStatus, ensureBroker, reque
             'ozon_seller_analytics_report',
             createPackageTool({ ...shared, family: 'analytics', answer: registry.answer('ozon_seller_analytics_report'), ozonPackage }),
         ],
+        [
+            'ozon_seller_bestsellers_report',
+            createPackageTool({ ...shared, family: 'bestsellers', answer: registry.answer('ozon_seller_bestsellers_report'), ozonPackage }),
+        ],
         ['ozon_search_positions', createSearchPositionsTool({ ...shared, answer: registry.answer('ozon_search_positions'), ozonPackage })],
         ['ozon_market_workbook', createMarketTool(registry, marketTransfer)],
     ];

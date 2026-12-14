@@ -98,6 +98,7 @@ const bridgeStatusSchema = described(object({
         ozonSellerPromotionReportSupported: described(boolean, 'Capability reported for a single Ozon promotion report; omission means unobserved.'),
         ozonSellerPromotionReportsSupported: described(boolean, 'Capability reported for packaged Ozon promotion reports; omission means unobserved.'),
         ozonSellerAnalyticsReportSupported: described(boolean, 'Capability reported for an Ozon analytics report; omission means unobserved.'),
+        ozonSellerBestsellersReportSupported: described(boolean, 'Capability reported for an Ozon bestsellers report; omission means unobserved.'),
         ozonSearchPositionsSupported: described(boolean, 'Capability reported for Ozon search positions; omission means unobserved.'),
     }, ['state', 'route']), "Browser-extension observation from this process's broker session."),
     browserContext: described(object({
@@ -122,6 +123,7 @@ const bridgeStatusSchema = described(object({
     ozonSellerPromotionReportSupported: described(boolean, 'Legacy copy of the single-promotion-report capability; omission means unobserved.'),
     ozonSellerPromotionReportsSupported: described(boolean, 'Legacy copy of the packaged-promotion-reports capability; omission means unobserved.'),
     ozonSellerAnalyticsReportSupported: described(boolean, 'Legacy copy of the analytics-report capability; omission means unobserved.'),
+    ozonSellerBestsellersReportSupported: described(boolean, 'Legacy copy of the bestsellers-report capability; omission means unobserved.'),
     ozonSearchPositionsSupported: described(boolean, 'Legacy copy of the search-positions capability; omission means unobserved.'),
     bridgeVersion: described(string, 'Version of the local bridge build producing this status.'),
     extensionProtocolVersion: described(positiveInteger, 'Extension protocol version supported by this bridge build.'),

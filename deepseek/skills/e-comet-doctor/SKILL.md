@@ -35,6 +35,9 @@ Adapter failures (`HANDOFF_*`, `ECOMET_*`, `MCP_CALL_FAILED`) arrive as a JSON o
 | Other `HANDOFF_*` (`UNATTESTED`, `CANCELLED`, `INVALID_SESSION`, `HOOK_FAILED`, `STAGE_FAILED`, `DENIED`) | The native call lifecycle, a cancellation, or the local handoff storage failed | Do not repeat `browser_job` automatically: a cancelled call needs a new user decision, the rest are defects to report. |
 | `FEEDBACK_HOST_UNSUPPORTED` | Native approval or session history is unavailable in this deployment | State the limitation; no report can be prepared here. |
 
+For `ozon_seller_bestsellers_report` category clarification, follow [Ozon bestsellers](../../../plugins/e-comet-skills/mcp/TROUBLESHOOTING.md#ozon-bestsellers).
+Show the suggested paths and wait for the seller before a new request. Keep the other categories.
+
 The public upstream tool contracts define marketplace parameters and recovery rules. This skill changes host diagnostics, not those contracts.
 
 For `wb_seller_card_comparison`, use the [comparison diagnostics](../../../plugins/e-comet-skills/mcp/DIAGNOSTICS.md#wb-seller-card-comparison).

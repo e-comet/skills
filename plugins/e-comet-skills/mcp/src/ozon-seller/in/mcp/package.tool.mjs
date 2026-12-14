@@ -1,7 +1,9 @@
 import { invalidArgumentsMessage, validateArguments } from '../../../mcp-protocol/registry/validate.mjs';
 import { deliverReportResult } from '../../../mcp-protocol/results/links.mjs';
 import { textResult } from '../../../mcp-protocol/results/serialize.mjs';
-import { executeOzonAnalyticsJob, safeOzonAnalyticsToolError } from '../../application/analytics.mjs';
+import { contract as bestsellersContract } from '../../contract/bestsellers-report.contract.mjs';
+import { parseBestsellerCategories } from '../../domain/policies/bestsellers.policy.mjs';
+import { executeBestsellersJob, executeOzonAnalyticsJob, safeOzonAnalyticsToolError } from '../../application/analytics.mjs';
 import { getOzonReportPackageArtifactResources } from '../../application/package.mjs';
 import { executeOzonPromotionPackageJob } from '../../application/promotion.mjs';
 import { contract as analyticsContract } from '../../contract/analytics-report.contract.mjs';
@@ -14,9 +16,9 @@ import { releaseAuthorizationInBackground } from './authorize.mjs';
 import { ToolExecutionError } from '../../../shared/coded-error.mjs';
 import { StorageUnavailableError } from '../../../shared/storage-unavailable.mjs';
 import { isRecord } from '../../../shared/values.mjs';
-// The two report packages: ozon_seller_promotion_reports over periods and ozon_seller_analytics_report over reports.
 const PACKAGE_TOOLS = {
     promotion: { toolName: 'ozon_seller_promotion_reports', contract: promotionContract },
+    bestsellers: { toolName: 'ozon_seller_bestsellers_report', contract: bestsellersContract },
     analytics: { toolName: 'ozon_seller_analytics_report', contract: analyticsContract },
 };
 /**
@@ -36,6 +38,7 @@ export const createPackageTool = ({ family, answer, authorize, ozonPackage, arti
             const input = isRecord(args) ? args : {};
             const listed = input[itemProperty];
             // The contract admits only item objects; the list is read after it passed.
+            let categories = [];
             const items = Array.isArray(listed) ? listed.filter(isRecord) : [];
             // One byte counter per call: every writer of this export shares it (spec §4.2).
             const jobBudget = { bytes: 0 };
@@ -48,7 +51,7 @@ export const createPackageTool = ({ family, answer, authorize, ozonPackage, arti
                     return { code: error.code, message: error.message, stage: error.stage, retryable: false };
                 }
                 try {
-                    const safe = family === 'analytics' ? safeOzonAnalyticsToolError(error) : safeOzonPromotionToolError(error);
+                    const safe = family !== 'promotion' ? safeOzonAnalyticsToolError(error) : safeOzonPromotionToolError(error);
                     return {
                         code: safe.code,
                         message: safe.message,
@@ -71,11 +74,13 @@ export const createPackageTool = ({ family, answer, authorize, ozonPackage, arti
                     return { ok: false, status: 'failed', jobType: toolName, error: safeFailure(error), stopReason: null };
                 }
                 // Parse boundary: an item as the caller gave it.
-                const safeItem = ({ dateFrom, dateTo, breakdown }) => ({
-                    ...(typeof dateFrom === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateFrom) ? { dateFrom } : {}),
-                    ...(typeof dateTo === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateTo) ? { dateTo } : {}),
-                    ...(family === 'analytics' && (breakdown === 'period' || breakdown === 'daily') ? { breakdown } : {}),
-                });
+                const safeItem = ({ dateFrom, dateTo, breakdown }) => family === 'bestsellers'
+                    ? { categories }
+                    : {
+                        ...(typeof dateFrom === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateFrom) ? { dateFrom } : {}),
+                        ...(typeof dateTo === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateTo) ? { dateTo } : {}),
+                        ...(family === 'analytics' && (breakdown === 'period' || breakdown === 'daily') ? { breakdown } : {}),
+                    };
                 const result = rejectedOzonPackage(toolName, itemProperty, items.map(safeItem), safeFailure(error));
                 if (isOzonPackageCapabilityFailure(error))
                     result.stopReason = 'capability_unavailable';
@@ -88,6 +93,10 @@ export const createPackageTool = ({ family, answer, authorize, ozonPackage, arti
                 try {
                     if (family === 'promotion')
                         parsePromotionPeriods(items);
+                    else if (family === 'bestsellers') {
+                        categories = parseBestsellerCategories(input.categories === undefined ? [] : input.categories);
+                        items.push({ categories });
+                    }
                     else
                         items.forEach(({ dateFrom, dateTo }) => parseAnalyticsDateRange(dateFrom, dateTo));
                 }
@@ -107,7 +116,9 @@ export const createPackageTool = ({ family, answer, authorize, ozonPackage, arti
                 };
                 const result = family === 'promotion'
                     ? await executeOzonPromotionPackageJob({ ...sharedExecution, periods: items })
-                    : await executeOzonAnalyticsJob({ ...sharedExecution, reports: items });
+                    : family === 'bestsellers'
+                        ? await executeBestsellersJob({ ...sharedExecution, categories })
+                        : await executeOzonAnalyticsJob({ ...sharedExecution, reports: items });
                 const resources = getOzonReportPackageArtifactResources(result);
                 reportArtifacts = resources;
                 terminalResult = renderOzonResult(result, `Ozon Seller ${family} report package ${result.status}: ${resources.length} of ${items.length} XLSX workbook(s) available.`, resources, !result.ok);

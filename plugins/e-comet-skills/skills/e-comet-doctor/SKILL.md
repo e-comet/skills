@@ -24,6 +24,9 @@ checks cannot explain the missing local tools.
 
 ## Typed-result cases
 
+For `ozon_seller_bestsellers_report` category clarification, follow [Ozon bestsellers](../../mcp/TROUBLESHOOTING.md#ozon-bestsellers).
+Show the suggested paths and wait for the seller before a new request. Keep the other categories.
+
 The host-neutral cases (`BRIDGE_*` causes, extension not installed, disabled or not activated, account mismatch,
 `WB_NOT_AUTHENTICATED`, `SELLER_LOGIN_REQUIRED`, `BROWSER_JOB_HANDOFF_REQUIRED`, `OZON_ROUTE_NOT_READY`), the
 extension rules, the answer order, plain examples and common mistakes are in

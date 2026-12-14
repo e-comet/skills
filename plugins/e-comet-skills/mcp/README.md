@@ -85,6 +85,8 @@ Local tools:
   authorization and one local call;
 - `ozon_seller_analytics_report` — exports 1–50 ordered general-analytics XLSX files through one `browser_job`
   authorization and one local call; the connected extension must advertise the analytics capability;
+- `ozon_seller_bestsellers_report` — exports one Товары на Ozon XLSX covering seven days. Omit `categories` or pass `[]` for Ozon’s preselection for the current company. Explicit names or paths replace it and share one ranking.
+  An unresolved selection may return up to five full paths for the seller to choose from before a new request.
 - `ozon_search_positions` — returns the Ozon search places of 1–10 SKUs for 1–50 ordered queries as one inline JSON
   table through one `browser_job` authorization and one local call; the connected extension must advertise the search
   positions capability;
@@ -98,12 +100,12 @@ Local tools:
 
 ## Workflow contract lookup
 
-The short `tools/list` catalog routes by intent; `describe_e_comet_tool({name})` returns the full current contract for exactly these eleven signed local tools:
+The short `tools/list` catalog routes by intent; `describe_e_comet_tool({name})` returns the full current contract for these signed local tools:
 
 - `wb_product_card`, `wb_search_by_query`, `wb_check_by_query`, `wb_filters_by_query`, `wb_recommendations_by_product`,
   `wb_seller_list_orgs`, `wb_seller_reviews`, `wb_seller_card_comparison`;
 - `ozon_seller_promotion_report`, `ozon_seller_promotion_reports`, `ozon_seller_analytics_report`,
-  `ozon_search_positions`.
+  `ozon_seller_bestsellers_report`, `ozon_search_positions`.
 
 The same lookup also supports `prepare_e_comet_feedback` and `submit_e_comet_feedback`, which share one feedback contract. Successful `tools/call` output has `schemaVersion:1`, `type:"e_comet_tool_contract"`, `requestedTool` equal to the requested name, `appliesTo:["browser_job",name]` for a signed tool (or `["prepare_e_comet_feedback","report_issue","submit_e_comet_feedback"]` for either feedback name), and a nonempty `contract` string. The JSON text content mirrors `structuredContent`. The lookup is read-only: it does not start or contact the bridge, extension, signer, or marketplace, and needs no feedback consent for a signed tool. An unsupported name or failed lookup stops that tool's workflow before authorization; do not infer authorization from a catalog description alone.
 
