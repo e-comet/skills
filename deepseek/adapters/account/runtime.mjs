@@ -4,8 +4,10 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { isDeepStrictEqual } from 'node:util';
+import { hashSessionId, isValidSessionId, SESSION_ID_MAX_BYTES } from '../../../plugins/e-comet-skills/mcp/src/handoff/session.mjs';
 import { isOneOf, isRecord } from '../../../plugins/e-comet-skills/mcp/src/shared/values.mjs';
 import { STRUCTURED_MCP_EVIDENCE_MARKER } from '../../../plugins/e-comet-skills/mcp/src/support/feedback/contract/tool-calls.mjs';
+import { DEEPSEEK_LOCAL_CLIENT, HOST_SESSION_META } from '../../../plugins/e-comet-skills/mcp/src/transport/mcp/session-scope.mjs';
 import { connectRemoteClient, isLoginRequired } from './remote-client.mjs';
 import { createRetry, RECONNECT_DELAYS_MS } from './retry.mjs';
 // Parse boundary: an MCP result as a server sent it, read field by field.
@@ -198,7 +200,7 @@ export async function registerMcpClients(ctx, { adapter, remote, local, onUnavai
             if (kind === 'remote')
                 client = await connectRemoteClient({ ...remote, version });
             else {
-                client = new Client({ name: 'e-comet-deepseek-harness', version }, { capabilities: {} });
+                client = new Client({ name: DEEPSEEK_LOCAL_CLIENT, version }, { capabilities: {} });
                 // A module started again learns the closed class of the failure before it and how often it was started again,
                 // so a bug report it prepares shows more than MCP_CALL_FAILED.
                 const restart = {
@@ -256,8 +258,14 @@ export async function registerMcpClients(ctx, { adapter, remote, local, onUnavai
                         let called;
                         // The host validated the arguments against the tool's own schema.
                         const toolArguments = isRecord(args) ? args : undefined;
+                        const session = exec.agent?.session?.header?.id;
+                        const marketScope = kind === 'local' &&
+                            (tool.name === 'ozon_seller_bestsellers_report' || tool.name === 'ozon_market_workbook') &&
+                            isValidSessionId(session, SESSION_ID_MAX_BYTES.BROWSER_JOB)
+                            ? { _meta: { [HOST_SESSION_META]: hashSessionId(session) } }
+                            : {};
                         try {
-                            called = await connected.callTool({ name: tool.name, arguments: toolArguments }, undefined, {
+                            called = await connected.callTool({ name: tool.name, arguments: toolArguments, ...marketScope }, undefined, {
                                 signal: exec.signal,
                                 timeout: LONG_TOOL_TIMEOUT_MS,
                                 ...(kind === 'remote' ? { maxTotalTimeout: LONG_TOOL_TIMEOUT_MS } : {}),

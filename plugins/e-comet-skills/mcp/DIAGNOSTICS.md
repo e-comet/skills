@@ -679,13 +679,19 @@ On a category clarification, `reports[0].categories` retains the full requested 
 `candidates` (up to five full Ozon paths). No candidate authorizes a report. Show only the choices for that position
 and wait for the user, including when there is just one path. Do not copy tree data into diagnostics.
 
-## Existing Ozon workbook
+## Ozon workbook uploads
 
-`ozon_market_workbook` uses desktop dialogs and the remote connector. It needs no browser authorization.
-On Linux, use a graphical session with system Zenity at `/usr/bin/zenity`.
-`failed` at arguments means select alone or send with the exact challenge and upload_id. At selection, follow
-the message for a busy operation, expired selection, missing desktop dialog or unreadable XLSX. At confirmation,
-check the destination and dialog availability. At exchange, the retry limit requires a final same-job check.
+`ozon_market_workbook` uses the remote connector and needs no browser authorization. A completed bestsellers result
+can supply a one-use `artifact_id` for direct selection. For a local file, the remote `destination` operation supplies
+the picker account. If it is unavailable on an older connector, select without it. A native confirmation is required
+if the expected account is unknown or differs from the authenticated ticket. On Linux, required dialogs use system
+Zenity at `/usr/bin/zenity`.
+`failed` at arguments means select with at most one artifact_id or account_id, or send with the exact challenge and
+upload_id. At artifact, follow the message and ask before choosing a fresh file. At session, stop the upload and use
+a supported desktop chat with session identity. At selection or confirmation, follow the specific message.
+At exchange, the retry limit requires a final same-job check.
 `cancelled` ends the operation. For `uncertain` at exchange or upload, use remote finish with the same upload_id.
-Only upload_required permits another send. A rejected workbook has no saved rows. For partial results describe
-the skipped rows and affected fields. Never ask for a path, verifier, ticket or workbook contents in chat.
+Only upload_required permits another send. For partial results describe the skipped rows and affected fields.
+Use the localized receipt for rejected workbooks. A rejection with `unrecognized_workbook_metadata` means a changed Ozon
+template was retained for investigation and no rows were saved. No repeat upload is needed.
+Never ask for a path, verifier, ticket or workbook contents in chat.

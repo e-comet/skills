@@ -3,17 +3,17 @@ import { createHash, randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, open } from 'node:fs/promises';
 import { basename, isAbsolute, win32 } from 'node:path';
+import { MAX_MARKET_WORKBOOK_BYTES } from '../../domain/constants/limits.const.mjs';
 import { assertXlsxPackage } from '../../../storage/writers/xlsx.mjs';
-const MAX_BYTES = 2 * 1024 * 1024;
 const TITLE = 'e-Comet — Товары на Ozon';
-const PICK = 'Выберите отчёт «Товары на Ozon» за 7 дней для загрузки в e-Comet';
+const PICK = 'Выберите отчёт «Товары на Ozon» за 7 дней для загрузки';
 const LABEL = 'ECOMET_REPORT_PROMPT';
 const limits = { timeout: 120_000, maxBuffer: 64 * 1024 };
-// Zenity reads plain text from stdin. Keep filenames and account numbers out of process arguments.
-const linuxDialog = (run, message) => new Promise((resolve, reject) => {
+// Zenity needs the picker title as an argument. Confirmation text, including the filename, stays on stdin.
+const linuxDialog = (run, prompt, message) => new Promise((resolve, reject) => {
     const fail = () => reject(new Error('Dialog unavailable'));
     const args = message === undefined
-        ? ['--file-selection', '--title=' + PICK, '--file-filter=XLSX | *.xlsx *.XLSX']
+        ? ['--file-selection', '--title=' + prompt, '--file-filter=XLSX | *.xlsx *.XLSX']
         : [
             '--text-info',
             '--title=' + TITLE,
@@ -46,11 +46,11 @@ const linuxDialog = (run, message) => new Promise((resolve, reject) => {
     }
 });
 // Only fixed programs and scripts. Neither the workbook name nor the account becomes executable text.
-export const desktopDialog = (platform, run = execFile) => async (message) => {
+export const desktopDialog = (platform, run = execFile) => async (message, account) => {
+    const prompt = message ?? (account === undefined ? 'e-Comet — ' + PICK : 'Аккаунт e-Comet №' + account + ' — ' + PICK);
     if (platform === 'linux')
-        return linuxDialog(run, message);
+        return linuxDialog(run, prompt, message);
     const confirming = message !== undefined;
-    const prompt = message ?? PICK;
     const invoke = async (file, args) => new Promise((resolve, reject) => {
         run(file, args, { ...limits, windowsHide: true, env: { ...process.env, [LABEL]: prompt } }, (error, stdout) => {
             if (error)
@@ -90,21 +90,20 @@ export const desktopDialog = (platform, run = execFile) => async (message) => {
     throw new Error('Dialog unavailable');
 };
 const dialog = desktopDialog(process.platform);
-export const confirmWorkbook = (name, account) => dialog('Загрузить отчёт в аккаунт e-Comet №' +
+export const confirmWorkbook = (name, account, expectedAccount) => dialog('Загрузить отчёт в аккаунт e-Comet №' +
     account +
-    '?\nДанные станут доступны пользователям этого аккаунта с доступом к аналитике даже при подключении «Только чтение».\n\nФайл: ' +
+    '?' +
+    (expectedAccount === undefined ? '' : '\nОжидался аккаунт №' + expectedAccount + '.') +
+    '\nДанные станут доступны пользователям этого аккаунта с доступом к аналитике даже при подключении «Только чтение».\n\nФайл: ' +
     name).then((value) => value === 'yes');
-export const pickWorkbook = async (choose = dialog) => {
-    const path = await choose();
-    if (!path)
-        return 'cancelled';
+export const readWorkbook = async (path) => {
     if (!isAbsolute(path) || !/\.xlsx$/iu.test(path) || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(path))
         return 'invalid';
     if (process.platform === 'win32' && !/^[a-z]:\\[^:]+$/iu.test(path))
         return 'invalid';
     try {
         const original = await lstat(path);
-        if (!original.isFile() || original.size < 1 || original.size > MAX_BYTES)
+        if (!original.isFile() || original.size < 1 || original.size > MAX_MARKET_WORKBOOK_BYTES)
             return 'invalid';
         const handle = await open(path, constants.O_RDONLY | (process.platform === 'win32' ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK));
         try {
@@ -122,14 +121,11 @@ export const pickWorkbook = async (choose = dialog) => {
             const after = await handle.stat();
             if (after.size !== info.size || after.mtimeMs !== info.mtimeMs)
                 return 'invalid';
-            assertXlsxPackage(bytes, { maxFileBytes: MAX_BYTES });
-            const verifier = randomBytes(32).toString('base64url');
+            assertXlsxPackage(bytes, { maxFileBytes: MAX_MARKET_WORKBOOK_BYTES });
             return {
                 name: basename(path),
                 bytes,
                 sha256: createHash('sha256').update(bytes).digest('hex'),
-                verifier,
-                challenge: createHash('sha256').update(verifier).digest('hex'),
             };
         }
         finally {
@@ -140,3 +136,15 @@ export const pickWorkbook = async (choose = dialog) => {
         return 'invalid';
     }
 };
+export const makeSelection = (workbook) => {
+    const verifier = randomBytes(32).toString('base64url');
+    return { ...workbook, verifier, challenge: createHash('sha256').update(verifier).digest('hex') };
+};
+export const pickWorkbook = async (choose = () => dialog()) => {
+    const path = await choose();
+    if (!path)
+        return 'cancelled';
+    const workbook = await readWorkbook(path);
+    return workbook === 'invalid' ? workbook : makeSelection(workbook);
+};
+export const pickWorkbookForAccount = (account) => pickWorkbook(() => dialog(undefined, account));

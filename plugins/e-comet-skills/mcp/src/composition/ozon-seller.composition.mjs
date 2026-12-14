@@ -1,5 +1,6 @@
 import { resourceLinkResult } from '../mcp-protocol/results/serialize.mjs';
 import { validateAuthorizedJobLimits as validateOzonJobLimits } from '../ozon-seller/application/job-limits.mjs';
+import { createMarketTransfer } from '../ozon-seller/application/market.mjs';
 import { createAuthorize } from '../ozon-seller/in/mcp/authorize.mjs';
 import { createMarketTool } from '../ozon-seller/in/mcp/market.tool.mjs';
 import { createPackageTool } from '../ozon-seller/in/mcp/package.tool.mjs';
@@ -7,7 +8,7 @@ import { createPromotionReportTool } from '../ozon-seller/in/mcp/promotion-repor
 import { createSearchPositionsTool } from '../ozon-seller/in/mcp/search-positions.tool.mjs';
 import { createArtifacts } from '../ozon-seller/out/artifacts/xlsx.mjs';
 import { createAuthorization } from '../ozon-seller/out/extension/authorization.mjs';
-import { marketTransfer } from '../ozon-seller/out/market/transfer.mjs';
+import { marketTransfer as desktopMarketTransfer } from '../ozon-seller/out/market/transfer.mjs';
 import { isRecord } from '../shared/values.mjs';
 import { validateAuthorizedJobLimits as validateBuyerJobLimits } from '../wb-client/application/job-limits.mjs';
 import { BUYER_JOB_TYPES } from '../wb-client/domain/constants/descriptors.const.mjs';
@@ -47,9 +48,10 @@ export const validateAuthorizedJobLimits = (authorization) => validateOzonJobLim
  * authorization request, the Ozon promotion and package state machines over the root's request broker, the artifact
  * root and the host's report copy folder. Tests replace the workbook writer, the result rendering and the clock.
  */
-export const ozonSellerTools = (registry, { getBridgeStatus, ensureBroker, requestBrowserJobAuthorization, ozonPromotion, ozonPackage, artifactStorageTarget = undefined, createOzonArtifactWriter = undefined, renderOzonResult = resourceLinkResult, reportOutputDirectory = undefined, now = Date.now, }) => {
+export const ozonSellerTools = (registry, { getBridgeStatus, ensureBroker, requestBrowserJobAuthorization, ozonPromotion, ozonPackage, artifactStorageTarget = undefined, createOzonArtifactWriter = undefined, renderOzonResult = resourceLinkResult, reportOutputDirectory = undefined, now = Date.now, marketTransfer = desktopMarketTransfer, }) => {
     const authorization = createAuthorization({ ensureBroker, requestBrowserJobAuthorization });
     const authorize = createAuthorize({ authorization, getBridgeStatus });
+    const market = createMarketTransfer(marketTransfer);
     const artifacts = createArtifacts({
         ...(artifactStorageTarget === undefined ? {} : { storageTarget: artifactStorageTarget }),
         ...(createOzonArtifactWriter === undefined ? {} : { createArtifactWriter: createOzonArtifactWriter }),
@@ -62,6 +64,7 @@ export const ozonSellerTools = (registry, { getBridgeStatus, ensureBroker, reque
         reportOutputDirectory,
         now,
         foreignJobs,
+        rememberArtifact: market.rememberArtifact,
     };
     return [
         [
@@ -81,6 +84,6 @@ export const ozonSellerTools = (registry, { getBridgeStatus, ensureBroker, reque
             createPackageTool({ ...shared, family: 'bestsellers', answer: registry.answer('ozon_seller_bestsellers_report'), ozonPackage }),
         ],
         ['ozon_search_positions', createSearchPositionsTool({ ...shared, answer: registry.answer('ozon_search_positions'), ozonPackage })],
-        ['ozon_market_workbook', createMarketTool(registry, marketTransfer)],
+        ['ozon_market_workbook', createMarketTool(registry, market.execute)],
     ];
 };

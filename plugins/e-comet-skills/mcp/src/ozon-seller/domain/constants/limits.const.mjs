@@ -22,3 +22,6 @@ export const OZON_SEARCH_POSITIONS_DEFAULT_REGION = 'Москва';
 export const OZON_SEARCH_POSITIONS_PLATFORMS = ['ozon', 'select'];
 // One Ozon operation's lifecycle: a promotion report, and one item of a package, finishes within it.
 export const OZON_PROMOTION_OPERATION_MAX_MS = 8 * 60 * 1000;
+export const MAX_MARKET_WORKBOOK_BYTES = 2 * 1024 * 1024;
+export const MARKET_HANDOFF_TTL_MS = 10 * 60_000;
+export const MAX_MARKET_HANDOFFS = 8;

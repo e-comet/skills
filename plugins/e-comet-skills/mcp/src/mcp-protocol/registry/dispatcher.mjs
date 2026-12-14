@@ -107,20 +107,20 @@ registerTools = (_registry) => [], }) => {
         send: sendResult,
         sendError,
         onInitialized,
-        call: async (name, args, { id }) => {
+        call: async (name, args, { id, sessionScope }) => {
             // The router calls only a listed tool, and every listed tool has its handler.
             const tool = toolHandlers.get(name);
             if (!tool)
                 throw new TypeError(`No handler for the listed tool ${name}.`);
             if (!tool.needsBridge && !tool.longRunning) {
-                await tool.run(id, args);
+                await tool.run(id, args, sessionScope);
                 return;
             }
             // Before the handler runs, so the first call starts a connect attempt rather than waiting for the next
             // re-list — including the signed-call forms that return early, before they ever reach ensureBroker.
             if (tool.needsBridge)
                 kick();
-            await callWithHandoff(runs, sendMcpResult, id, name, (key) => tool.run(key, args));
+            await callWithHandoff(runs, sendMcpResult, id, name, (key) => tool.run(key, args, sessionScope));
         },
     });
     return router.route;

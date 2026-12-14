@@ -58,9 +58,10 @@ needs the seller's specific decision. Continue a running job with its existing `
 
 ## Existing Ozon workbook
 
-For `ozon_market_workbook` use a Windows, macOS or Linux desktop. Linux requires system Zenity.
-The user selects a readable seven-day XLSX up to
-2 MiB and confirms the destination account. Stop on cancellation. Follow the selection or confirmation message
-on failure. For uncertain exchange or upload use remote finish with the original upload_id. Only upload_required
-permits another send with the same selection. If selection expired, ask before selecting again. At the retry
-limit check finish and report the outcome. No browser job, extension or Seller login is needed.
+On explicit upload request, pass a completed bestsellers export's `artifact_id` to `ozon_market_workbook` in the same
+chat, or select a readable seven-day XLSX up to 2 MiB on the desktop. Linux dialogs require system Zenity.
+The desktop requests confirmation if the destination differs or could not be verified ahead of time. Stop on
+cancellation and follow the specific failure message. Ask before selecting a fresh file after an expired or changed
+reference. For uncertain exchange or upload use remote finish with the original upload_id. Only upload_required
+permits another send with the same selection. At the retry limit check finish and report the outcome. If the
+receipt reports `unrecognized_workbook_metadata`, the file was kept for investigation and needs no repeat upload.

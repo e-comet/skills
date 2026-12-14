@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { receiptSchema } from '../../contract/market.contract.mjs';
-import { confirmWorkbook, pickWorkbook } from './desktop.mjs';
+import { MARKET_HANDOFF_TTL_MS } from '../../domain/constants/limits.const.mjs';
+import { confirmWorkbook, makeSelection, pickWorkbookForAccount, readWorkbook } from './desktop.mjs';
 import { validateSchemaValue } from '../../../shared/schema-validate.mjs';
 import { isOneOf, isPositiveSafeInteger, isRecord } from '../../../shared/values.mjs';
 const ENDPOINT = 'https://mcp.e-comet.io/uploads/ozon-market-report';
@@ -74,10 +76,13 @@ export const createTransport = (request) => ({
 });
 export const marketTransfer = {
     ...createTransport(fetch),
-    pick: pickWorkbook,
+    pick: pickWorkbookForAccount,
+    read: readWorkbook,
+    select: makeSelection,
+    newArtifactId: randomUUID,
     confirm: confirmWorkbook,
     expire(remove) {
-        const expiry = setTimeout(remove, 10 * 60_000);
+        const expiry = setTimeout(remove, MARKET_HANDOFF_TTL_MS);
         expiry.unref();
         return () => clearTimeout(expiry);
     },

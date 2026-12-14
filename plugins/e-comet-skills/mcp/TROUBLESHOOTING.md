@@ -186,10 +186,15 @@ Without choices ask for the exact label or full path. Do not automatically retry
 
 ## Uploading «Товары на Ozon»
 
-Use the desktop picker on Windows, macOS or Linux with system Zenity.
-Select the original seven-day XLSX up to 2 MiB. Confirm the file and destination on the
-computer. Stop on cancellation. Follow the specific message for a failed selection or confirmation. After an
-interrupted exchange or transfer check the same upload with finish, even if the desktop has restarted. Wait
-while pending. Retry send only on upload_required with the same selection and job. At the retry limit report the
-last known result. If the selection has expired, ask before choosing again. Browser or extension repairs do not
-apply to an existing file.
+On explicit upload request, use the completed bestsellers result's `artifact_id` in the same session if it is available.
+If the reference is stale, used or changed on disk, ask before selecting a fresh file. For a local file, select the
+original seven-day XLSX up to 2 MiB through the Windows, macOS or Linux desktop picker. Linux requires system Zenity.
+The picker displays the account supplied by the remote connector when available. Confirm the file and destination only
+when the desktop asks. Stop on cancellation. Follow the specific message for a failed session, selection or
+confirmation. After an interrupted exchange or transfer check the same upload with finish, even if the desktop has
+restarted. Wait while pending. Retry send only on upload_required with the same selection and job. At the retry limit
+report the last known result. Browser or extension repairs do not apply to upload.
+
+The receipt shows saved, skipped, and duplicate rows and the recognized columns. For a known file constraint,
+the rejection message names the supported file. `unrecognized_workbook_metadata` means the recognizable Ozon file format
+changed, the data was not uploaded, and the workbook was kept for investigation. The user can stop without re-uploading.

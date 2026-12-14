@@ -90,9 +90,12 @@ Local tools:
 - `ozon_search_positions` — returns the Ozon search places of 1–10 SKUs for 1–50 ordered queries as one inline JSON
   table through one `browser_job` authorization and one local call; the connected extension must advertise the search
   positions capability;
-- `ozon_market_workbook` — select a seven-day «Товары на Ozon» XLSX in the desktop file picker
-  (Windows, macOS or Linux with system Zenity). Pass the returned prepare object to `upload_ozon_market_report`, then send with the challenge and upload ID. Confirm the file and
-  destination on this device. No extension or Seller login is needed. Use the same ID with finish after an interruption.
+- `ozon_market_workbook` — upload a seven-day «Товары на Ozon» XLSX on explicit request. Select a recent
+  `ozon_seller_bestsellers_report` export by its one-use `artifact_id` in the same session. For an existing file,
+  get the destination account from `upload_ozon_market_report` and show it in the desktop picker (Windows,
+  macOS or Linux with system Zenity). Pass the returned prepare object to `upload_ozon_market_report`, then
+  send with the challenge and upload ID. A different or unverified account requires desktop confirmation.
+  Use the same ID with finish after an interruption.
 - `local_bridge_status` — reports whether the extension is connected, and the observed cause when it is not;
 - `wb_product_images` — public WB image-CDN lookup; this tool does not require the extension;
 - `e_comet_run_result` — returns the final answer of a tool call that answered `status:"running"` with a `runId`;

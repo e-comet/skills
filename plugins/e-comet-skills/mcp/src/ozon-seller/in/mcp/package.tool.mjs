@@ -28,12 +28,12 @@ const PACKAGE_TOOLS = {
  * publication and release pins after the terminal response; neither waits for the extension to acknowledge lease
  * cleanup.
  */
-export const createPackageTool = ({ family, answer, authorize, ozonPackage, artifacts, withDownloadedUpdate, renderOzonResult, reportOutputDirectory, now, foreignJobs, }) => {
+export const createPackageTool = ({ family, answer, authorize, ozonPackage, artifacts, withDownloadedUpdate, renderOzonResult, reportOutputDirectory, now, foreignJobs, rememberArtifact, }) => {
     const { toolName, contract } = PACKAGE_TOOLS[family];
     return {
         needsBridge: true,
         // Parse boundary: the call's arguments, checked against the contract first.
-        run: async (id, args = {}) => {
+        run: async (id, args = {}, sessionScope) => {
             const itemProperty = family === 'promotion' ? 'periods' : 'reports';
             const input = isRecord(args) ? args : {};
             const listed = input[itemProperty];
@@ -121,7 +121,14 @@ export const createPackageTool = ({ family, answer, authorize, ozonPackage, arti
                         : await executeOzonAnalyticsJob({ ...sharedExecution, reports: items });
                 const resources = getOzonReportPackageArtifactResources(result);
                 reportArtifacts = resources;
-                terminalResult = renderOzonResult(result, `Ozon Seller ${family} report package ${result.status}: ${resources.length} of ${items.length} XLSX workbook(s) available.`, resources, !result.ok);
+                const workbook = resources[0];
+                const artifactId = family === 'bestsellers' && result.status === 'complete' && workbook && sessionScope !== undefined
+                    ? rememberArtifact(sessionScope, workbook, authorizationLease.verifiedAccountId)
+                    : undefined;
+                const summary = `Ozon Seller ${family} report package ${result.status}: ${resources.length} of ${items.length} XLSX workbook(s) available.`;
+                terminalResult = renderOzonResult(artifactId === undefined ? result : { ...result, artifact_id: artifactId }, artifactId === undefined
+                    ? summary
+                    : summary + '\nSame-session upload reference: ' + JSON.stringify({ artifact_id: artifactId }), resources, !result.ok);
             }
             catch (error) {
                 terminalResult = textResult(failedPackage(await withDownloadedUpdate(error, isOzonPackageCapabilityFailure(error))), true);

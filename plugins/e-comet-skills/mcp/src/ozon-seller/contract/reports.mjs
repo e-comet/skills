@@ -82,7 +82,7 @@ export const packageItemSchemas = (fields, artifactSchema, errorSchema, maxItems
         incomplete: objectUnion(failed, skipped),
     };
 };
-export const packageResultSchema = (jobType, propertyName, itemSchemas) => {
+export const packageResultSchema = (jobType, propertyName, itemSchemas, completeFields = {}) => {
     const result = (ok, statusValue, items, skipped = false, preexecution = false) => object({
         ok: { const: ok },
         status: { const: statusValue },
@@ -90,6 +90,7 @@ export const packageResultSchema = (jobType, propertyName, itemSchemas) => {
         [propertyName]: items,
         fileDelivery: fileDeliverySchema,
         stopReason: skipped ? { type: 'string', enum: OZON_PACKAGE_STOP_REASONS } : { type: 'null' },
+        ...(statusValue === 'complete' ? completeFields : {}),
         ...(preexecution ? { error: itemSchemas.error } : {}),
     }, ['ok', 'status', 'jobType', propertyName, 'stopReason', ...(preexecution ? ['error'] : [])]);
     // A single-workbook operation shares report delivery but cannot have a partial package.
