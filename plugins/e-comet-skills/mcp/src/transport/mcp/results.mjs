@@ -1,20 +1,48 @@
 import { isOneOf, isRecord as isObject } from '../../shared/values.mjs';
 import { COMPARISON_FAILURE_CODE, COMPARISON_FAILURE_REASONS } from '../extension/wire.mjs';
-import { FAILURE_DETAIL_VALUES } from '../failures/vocabulary.mjs';
-import { MAX_BROWSER_JOB_TOKEN_BYTES, MAX_MCP_MESSAGE_BYTES } from './limits.mjs';
+import { JOB_ID_PATTERN } from '../extension/browser-job-reference.mjs';
+import { BROWSER_JOB_EXCHANGE_STATES, BROWSER_JOB_INVALID_JOB_DIAGNOSTICS, BROWSER_JOB_REJECTION_REASONS, BROWSER_JOB_STORAGE_DIAGNOSTICS, MAX_RETRY_AFTER_SECONDS, } from '../failures/rejection.mjs';
+import { DESCRIPTOR_RULES, FAILURE_DETAIL_VALUES } from '../failures/vocabulary.mjs';
+import { JOB_FAILURE_NEXT_ACTIONS, JOB_FAILURE_REASONS, JOB_FAILURE_STAGES } from './job-failure.mjs';
+import { MAX_MCP_MESSAGE_BYTES } from './limits.mjs';
 import { array, boolean, described, nonNegativeInteger, object, objectUnion, positiveInteger, string } from './schema.mjs';
 // Result fragments every tool shares (spec §6.3): the error, the rejection, the receipt and the running answer, and
 // the closed outcome fields of a result. The tools/list golden file pins every schema built from them.
 const storageWarnings = array(string);
-// The signed tools' transport-only authorization input (WB buyer and Seller tools).
-export const triggerUrlProperty = {
+// The signed tools' public job reference input (13 WB buyer, WB Seller, and Ozon Seller tools).
+export const jobIdProperty = {
     type: 'string',
-    minLength: 1,
-    maxLength: MAX_BROWSER_JOB_TOKEN_BYTES,
-    description: 'Opaque browser authorization injected by the trusted Claude or Codex host hook immediately before this local tool call. ' +
-        'It is transport-only; model-authored arguments must omit both triggerUrl and trigger_url, except for an mcp__remote-devices__ tool, which gets the browser_job trigger_url unchanged. The conservative schema maxLength is a character count; ' +
-        'runtime authoritatively enforces the 128 KiB UTF-8 byte limit.',
+    minLength: 36,
+    maxLength: 36,
+    pattern: JOB_ID_PATTERN,
+    description: 'Copy job_id from this tool’s browser_job result. Do not send a URL, JWT or another job’s ID.',
 };
+const releaseErrorSchema = object({
+    code: string,
+    message: string,
+}, ['code']);
+// Common early authorization/pre-dispatch failure branch shared by all 13 signed tools.
+// Disjoint from execution outcomes via required `reason`, `exchangeState`, and `nextAction`.
+export const jobFailureSchema = object({
+    ok: { const: false },
+    code: string,
+    stage: { type: 'string', enum: [...JOB_FAILURE_STAGES] },
+    reason: { type: 'string', enum: [...JOB_FAILURE_REASONS] },
+    exchangeState: { type: 'string', enum: [...BROWSER_JOB_EXCHANGE_STATES] },
+    nextAction: { type: 'string', enum: [...JOB_FAILURE_NEXT_ACTIONS] },
+    retryable: boolean,
+    message: string,
+    httpStatus: { type: 'integer', minimum: 100, maximum: 599 },
+    retryAfterSeconds: { type: 'integer', minimum: 0, maximum: MAX_RETRY_AFTER_SECONDS },
+    diagnostic: {
+        type: 'string',
+        enum: [...new Set([...BROWSER_JOB_INVALID_JOB_DIAGNOSTICS, ...BROWSER_JOB_STORAGE_DIAGNOSTICS])],
+    },
+    skewMinutes: nonNegativeInteger,
+    rule: { type: 'string', enum: [...DESCRIPTOR_RULES] },
+    releaseError: releaseErrorSchema,
+}, ['ok', 'code', 'stage', 'reason', 'exchangeState', 'nextAction', 'retryable', 'message']);
+export const withJobFailure = (schema) => schema.oneOf ? { ...schema, oneOf: [...schema.oneOf, jobFailureSchema] } : objectUnion(schema, jobFailureSchema);
 // The verified report copy every report tool may describe.
 export const fileDeliverySchema = object({
     status: { type: 'string', enum: ['complete', 'partial', 'failed'] },
@@ -67,38 +95,25 @@ export const failureDetailsSchema = object({
     completed: nonNegativeInteger,
     pending: nonNegativeInteger,
 });
+const browserJobRejectionCommon = {
+    schemaVersion: { const: 1 },
+    exchangeState: { type: 'string', enum: [...BROWSER_JOB_EXCHANGE_STATES] },
+    httpStatus: { type: 'integer', minimum: 100, maximum: 599 },
+    retryAfterSeconds: { type: 'integer', minimum: 0, maximum: MAX_RETRY_AFTER_SECONDS },
+};
 const browserJobRejectionSchema = objectUnion(object({
-    schemaVersion: { const: 1 },
+    ...browserJobRejectionCommon,
     reason: { const: 'invalid_job' },
-    diagnostic: {
-        type: 'string',
-        enum: [
-            'job_type',
-            'jobs_count',
-            'descriptor_type',
-            'descriptor_shape',
-            'date_from',
-            'date_to_or_range',
-            'claims_iat_or_jti',
-        ],
-    },
-}, ['schemaVersion', 'reason']), ...[
-    'public_key_not_configured',
-    'user_not_available',
-    'invalid_format',
-    'invalid_algorithm',
-    'invalid_signature',
-    'issuer_mismatch',
-    'audience_mismatch',
-    'subject_mismatch',
-    'expired',
-    'token_reuse',
-    'ecomet_not_authenticated',
-    'activation_storage_unavailable',
-    'storage_unavailable',
-    'unknown',
-].map((reason) => object({ schemaVersion: { const: 1 }, reason: { const: reason } }, ['schemaVersion', 'reason'])), object({
-    schemaVersion: { const: 1 },
+    diagnostic: { type: 'string', enum: [...BROWSER_JOB_INVALID_JOB_DIAGNOSTICS] },
+}, ['schemaVersion', 'reason']), object({
+    ...browserJobRejectionCommon,
+    reason: { const: 'storage_unavailable' },
+    diagnostic: { type: 'string', enum: [...BROWSER_JOB_STORAGE_DIAGNOSTICS] },
+}, ['schemaVersion', 'reason']), ...[...BROWSER_JOB_REJECTION_REASONS]
+    .filter((reason) => typeof reason === 'string' &&
+    !['invalid_job', 'storage_unavailable', 'device_clock_ahead', 'device_clock_behind'].includes(reason))
+    .map((reason) => object({ ...browserJobRejectionCommon, reason: { const: reason } }, ['schemaVersion', 'reason'])), object({
+    ...browserJobRejectionCommon,
     reason: { type: 'string', enum: ['device_clock_ahead', 'device_clock_behind'] },
     skewMinutes: nonNegativeInteger,
 }, ['schemaVersion', 'reason']));
@@ -211,7 +226,8 @@ export const closedOutcomeFields = (value) => {
         stage: closedField(value.stage, OUTCOME_LOWER) ?? closedField(error?.stage, OUTCOME_LOWER),
         // The native DeepSeek adapter classifies a failed call (network, timeout, http_4xx, http_5xx, protocol, unknown).
         cause: closedField(value.cause, OUTCOME_CAUSE) ?? closedField(error?.cause, OUTCOME_CAUSE),
-        reason: (value.code === COMPARISON_FAILURE_CODE && isOneOf(COMPARISON_FAILURE_REASONS, value.reason) ? value.reason : undefined) ??
+        reason: (isOneOf(JOB_FAILURE_REASONS, value.reason) ? value.reason : undefined) ??
+            (value.code === COMPARISON_FAILURE_CODE && isOneOf(COMPARISON_FAILURE_REASONS, value.reason) ? value.reason : undefined) ??
             causeOf(details) ??
             closedField(isObject(details?.browserJobRejection) ? details.browserJobRejection.reason : undefined, OUTCOME_CAUSE) ??
             causeOf(isObject(item?.details) ? item.details : item),

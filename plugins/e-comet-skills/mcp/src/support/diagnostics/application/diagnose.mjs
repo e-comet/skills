@@ -2,8 +2,8 @@ import { isCanonicalTimestamp, isRecord } from '../../../shared/values.mjs';
 import { extensionSnapshotFailure, isCodexClientName } from '../../contract/evidence.mjs';
 import { diagnosticCheck } from '../../../transport/diagnostics/vocabulary.mjs';
 /**
- * One capability-negotiated, read-only extension snapshot as a closed check. Shared by the runtime
- * diagnosis probe and by feedback preparation, which passes its own shorter deadline.
+ * One capability-negotiated extension snapshot. The caller selects the request: the explicit diagnostic probe may
+ * recover a missing profile. Feedback preparation uses the passive request and its own shorter deadline.
  */
 export const collectExtensionSnapshotCheck = async ({ requestExtensionDiagnosticSnapshot, observedAt, timeoutMs = undefined, }) => {
     try {

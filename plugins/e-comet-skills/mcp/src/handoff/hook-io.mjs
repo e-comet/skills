@@ -1,14 +1,5 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-// A refusal of the browser-job handoff: a closed code, a safe message, and the recovery its denial names.
-export class HandoffError extends Error {
-    constructor(code, message, recovery) {
-        super(message);
-        this.name = 'HandoffError';
-        this.code = code;
-        this.recovery = recovery;
-    }
-}
 // The host hands one event as JSON on stdin; a larger or malformed one is refused with the flow's own error.
 export const readHookEvent = async (input, { maxBytes, tooLarge, invalid }) => {
     const chunks = [];

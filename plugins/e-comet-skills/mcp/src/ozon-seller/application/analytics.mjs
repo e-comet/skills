@@ -3,7 +3,7 @@ import { validateAuthorizedJobLimits } from './job-limits.mjs';
 import { executeOzonReportPackage } from './package.mjs';
 import { ozonDescriptorRejected } from '../domain/converters/errors.converter.mjs';
 import { ozonPackageDeadline } from '../domain/converters/package-result.converter.mjs';
-import { ozonAnalyticsArtifactName, parseAnalyticsReports } from '../domain/policies/analytics.policy.mjs';
+import { ozonAnalyticsArtifactName } from '../domain/policies/analytics.policy.mjs';
 import { ToolExecutionError } from '../../shared/coded-error.mjs';
 import { StorageUnavailableError } from '../../shared/storage-unavailable.mjs';
 import { isRecord } from '../../shared/values.mjs';
@@ -58,17 +58,14 @@ export const safeOzonAnalyticsToolError = (error, categoryCount = 0) => {
         ...(descriptorRuleDetails(error) ? { details: descriptorRuleDetails(error) } : {}),
     };
 };
-export const executeOzonAnalyticsJob = async ({ authorization, reports, requestOzonReportPackage, createArtifactWriter, jobBudget = { bytes: 0 }, now = Date.now, foreignJobs = undefined, }) => {
+export const executeOzonAnalyticsJob = async ({ authorization, requestOzonReportPackage, createArtifactWriter, jobBudget = { bytes: 0 }, now = Date.now, foreignJobs = undefined, }) => {
     const grant = isRecord(authorization) ? authorization : {};
+    let reports;
     try {
-        validateAuthorizedJobLimits(authorization, foreignJobs);
-        if (grant.jobType !== 'ozon_seller_analytics_report')
+        const canonical = validateAuthorizedJobLimits(authorization, foreignJobs);
+        if (canonical?.jobType !== 'ozon_seller_analytics_report')
             throw new Error('Wrong Ozon analytics job type');
-        const requested = parseAnalyticsReports(reports, grant.issuedAt);
-        const signed = parseAnalyticsReports(isRecord(grant.job) ? grant.job.reports : undefined, grant.issuedAt);
-        // Both parsers rebuild fields in canonical order; item order remains signed execution priority.
-        if (JSON.stringify(requested) !== JSON.stringify(signed))
-            throw new Error('Signed Ozon analytics reports do not match');
+        reports = canonical.reports.map((item) => ({ ...item }));
     }
     catch (error) {
         throw ozonDescriptorRejected(error) ?? authorizationRejected(error);
@@ -76,8 +73,7 @@ export const executeOzonAnalyticsJob = async ({ authorization, reports, requestO
     return executeOzonReportPackage({
         family: 'analytics',
         jobType: 'ozon_seller_analytics_report',
-        // Parsed above: every report is an exact item object.
-        items: Array.isArray(reports) ? reports.filter(isRecord) : [],
+        items: reports,
         packageDeadline: ozonPackageDeadline(authorization, now()),
         requestOzonReportPackage,
         createArtifactWriter,
@@ -87,14 +83,13 @@ export const executeOzonAnalyticsJob = async ({ authorization, reports, requestO
     });
 };
 // One signed selection creates one workbook. The existing analytics transfer owns its status, XLSX and acknowledgements.
-export const executeBestsellersJob = async ({ categories, authorization, now = Date.now, foreignJobs, ...execution }) => {
+export const executeBestsellersJob = async ({ authorization, now = Date.now, foreignJobs, ...execution }) => {
+    let categories;
     try {
-        validateAuthorizedJobLimits(authorization, foreignJobs);
-        if (!isRecord(authorization) ||
-            authorization.jobType !== 'ozon_seller_bestsellers_report' ||
-            !isRecord(authorization.job) ||
-            JSON.stringify(authorization.job.categories) !== JSON.stringify(categories))
-            throw new Error('Signed Ozon categories do not match');
+        const canonical = validateAuthorizedJobLimits(authorization, foreignJobs);
+        if (canonical?.jobType !== 'ozon_seller_bestsellers_report')
+            throw new Error('Wrong Ozon bestsellers job type');
+        categories = canonical.categories;
     }
     catch (error) {
         throw ozonDescriptorRejected(error) ?? authorizationRejected(error);

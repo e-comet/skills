@@ -1,13 +1,14 @@
 import { toolFailure } from '../../../mcp-protocol/results/serialize.mjs';
 import { ToolExecutionError } from '../../../shared/coded-error.mjs';
 import { fieldOf, isPositiveSafeInteger } from '../../../shared/values.mjs';
-export const withSellerJobLease = async (authorization, triggerUrl, jobType, validate, execute, releaseFailure) => {
+export const withSellerJobLease = async (authorization, jobId, jobType, validate, execute, releaseFailure) => {
     let lease;
     let authorized = false;
     let result;
     let failure;
+    const reference = { jobId, expectedJobType: jobType };
     try {
-        lease = await authorization.authorize(triggerUrl);
+        lease = await authorization.authorize(reference);
         const grant = lease?.authorization;
         const attestedType = fieldOf(grant, 'jobType');
         const authorizationId = fieldOf(grant, 'authorizationId');
@@ -35,7 +36,7 @@ export const withSellerJobLease = async (authorization, triggerUrl, jobType, val
             releaseError = releaseFailure(authorized, error);
         }
     }
-    return { result, failure, releaseError };
+    return { result, failure, releaseError, authorized };
 };
 export const unconfirmedSellerRelease = (authorization, cause) => {
     const failure = (code, message) => toolFailure(new ToolExecutionError(code, message, 'extension', false, { cause }));

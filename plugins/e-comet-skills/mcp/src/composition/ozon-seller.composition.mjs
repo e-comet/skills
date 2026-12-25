@@ -8,6 +8,7 @@ import { createPromotionReportTool } from '../ozon-seller/in/mcp/promotion-repor
 import { createSearchPositionsTool } from '../ozon-seller/in/mcp/search-positions.tool.mjs';
 import { createArtifacts } from '../ozon-seller/out/artifacts/xlsx.mjs';
 import { createAuthorization } from '../ozon-seller/out/extension/authorization.mjs';
+import { createOzonSlot } from '../ozon-seller/out/extension/operation-slot.mjs';
 import { marketTransfer as desktopMarketTransfer } from '../ozon-seller/out/market/transfer.mjs';
 import { isRecord } from '../shared/values.mjs';
 import { validateAuthorizedJobLimits as validateBuyerJobLimits } from '../wb-client/application/job-limits.mjs';
@@ -48,9 +49,9 @@ export const validateAuthorizedJobLimits = (authorization) => validateOzonJobLim
  * authorization request, the Ozon promotion and package state machines over the root's request broker, the artifact
  * root and the host's report copy folder. Tests replace the workbook writer, the result rendering and the clock.
  */
-export const ozonSellerTools = (registry, { getBridgeStatus, ensureBroker, requestBrowserJobAuthorization, ozonPromotion, ozonPackage, artifactStorageTarget = undefined, createOzonArtifactWriter = undefined, renderOzonResult = resourceLinkResult, reportOutputDirectory = undefined, now = Date.now, marketTransfer = desktopMarketTransfer, }) => {
+export const ozonSellerTools = (registry, { getBridgeStatus, ensureBroker, requestBrowserJobAuthorization, ozonPromotion, ozonPackage, ozonSlot = createOzonSlot({ current: null }), artifactStorageTarget = undefined, createOzonArtifactWriter = undefined, renderOzonResult = resourceLinkResult, reportOutputDirectory = undefined, now = Date.now, marketTransfer = desktopMarketTransfer, }) => {
     const authorization = createAuthorization({ ensureBroker, requestBrowserJobAuthorization });
-    const authorize = createAuthorize({ authorization, getBridgeStatus });
+    const authorize = createAuthorize({ authorization, getBridgeStatus, slot: ozonSlot });
     const market = createMarketTransfer(marketTransfer);
     const artifacts = createArtifacts({
         ...(artifactStorageTarget === undefined ? {} : { storageTarget: artifactStorageTarget }),

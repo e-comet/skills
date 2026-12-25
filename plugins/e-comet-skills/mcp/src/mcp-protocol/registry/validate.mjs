@@ -11,8 +11,8 @@ export const validateArguments = (schema, args) => {
         '';
     return { ok: false, property };
 };
-export const invalidArgumentsMessage = (name, { property }) => property === 'triggerUrl'
-    ? `Invalid ${name} argument: omit triggerUrl; the host hook supplies it after browser_job. Only for an mcp__remote-devices__ tool, pass the browser_job trigger_url unchanged.`
+export const invalidArgumentsMessage = (name, { property }) => property === 'job_id'
+    ? `Invalid ${name} argument: job_id is missing or is not a valid UUID. Copy job_id from this tool’s browser_job result without extra authorization fields.`
     : property
         ? `Invalid ${name} argument: ${property} is missing or does not match the tool's input schema. Correct it and retry.`
         : `Invalid ${name} arguments: an argument is not in the tool's input schema. Send only the documented properties and retry.`;

@@ -1,9 +1,9 @@
-import { liveToolAnnotations, ozonAuthorizationRejectedDetailsSchema, ozonHandoffGuidance, ozonHookInjection, ozonPackageContext, ozonScopeGuard, ozonTriggerUrlProperty, preflightFailureSchema, } from './reports.mjs';
-import { MAX_OZON_REPORT_PACKAGE_ITEMS, MAX_OZON_SEARCH_POSITIONS_SKUS, MAX_OZON_SEARCH_POSITIONS_TEXT_LENGTH, OZON_SEARCH_POSITIONS_DEFAULT_REGION, OZON_SEARCH_POSITIONS_PLATFORMS, OZON_SEARCH_POSITIONS_STOP_REASONS, } from '../domain/constants/limits.const.mjs';
+import { liveToolAnnotations, ozonAuthorizationRejectedDetailsSchema, ozonPackageContext, ozonScopeGuard, preflightFailureSchema, } from './reports.mjs';
+import { MAX_OZON_REPORT_PACKAGE_ITEMS, MAX_OZON_SEARCH_POSITIONS_SKUS, MAX_OZON_SEARCH_POSITIONS_TEXT_LENGTH, OZON_SEARCH_POSITIONS_PLATFORMS, OZON_SEARCH_POSITIONS_STOP_REASONS, } from '../domain/constants/limits.const.mjs';
 import { OZON_SEARCH_POSITIONS_TERMINAL_CODE_STAGES } from '../../transport/extension/wire.mjs';
 import { BRIDGE_FAILURE_GUIDANCE, authorizationEndGuidance, completeContractGuidance, rejectionAndHandoffGuidance, runningAnswerGuidance, signedDiscovery, } from '../../transport/mcp/prose.mjs';
-import { withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
-import { array, described, object, objectUnion, positiveInteger } from '../../transport/mcp/schema.mjs';
+import { jobIdProperty, withJobFailure, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
+import { array, object, objectUnion, positiveInteger } from '../../transport/mcp/schema.mjs';
 const searchPositionsText = { type: 'string', minLength: 1, maxLength: MAX_OZON_SEARCH_POSITIONS_TEXT_LENGTH };
 // Query rows follow the signed order; a complete row has one cell per top-level SKU, an empty row none.
 const searchPositionsResultSchema = (() => {
@@ -63,8 +63,8 @@ const searchPositionsResultSchema = (() => {
 })();
 const searchPositionsContract = "Get Ozon search places of given Ozon SKUs (own or competitors') for given search queries as one JSON table: rows are queries, columns are the SKUs. Use for Russian requests about позиции/места товаров в поиске Ozon по фразам. " +
     ozonScopeGuard +
-    `Call the remote browser_job exactly once with job {type:"ozon_search_positions",queries:[1-${MAX_OZON_REPORT_PACKAGE_ITEMS} strings],skus:[1-10 integers],region?:string default "Москва",platform?:"ozon"|"select"}, then invoke this local tool exactly once with the identical queries, skus, region and platform. ` +
-    ozonHookInjection +
+    `Call the remote browser_job once with job {type:"ozon_search_positions",queries:[1-${MAX_OZON_REPORT_PACKAGE_ITEMS} strings],skus:[1-10 integers],region?:string default "Москва",platform?:"ozon"|"select"}, then invoke this local tool once with its job_id. ` +
+    'Do not pass queries, skus, region, platform, a URL, JWT, or stockpile job_ids; parameters come from the signed job. ' +
     'Never automatically retry browser_job or this local call, including rate-limited work; a fresh authorization requires an explicit user-directed retry. ' +
     'Queries are trimmed, 1-128 characters and unique after trimming; their order is execution priority. SKUs are unique positive integers. ' +
     `More than ${MAX_OZON_REPORT_PACKAGE_ITEMS} queries or 10 SKUs need several jobs, only on the user's decision. ` +
@@ -88,8 +88,7 @@ const searchPositionsContract = "Get Ozon search places of given Ozon SKUs (own 
     "OZON_EXECUTION_INTERRUPTED: the extension's results could not be accepted; an internal e-Comet failure, not a Seller login or route problem; offer an e-Comet bug report. " +
     ozonPackageContext +
     BRIDGE_FAILURE_GUIDANCE +
-    rejectionAndHandoffGuidance +
-    ozonHandoffGuidance;
+    rejectionAndHandoffGuidance;
 export const contract = {
     name: 'ozon_search_positions',
     description: 'Ozon search places of given SKUs for given queries, as one JSON table of queries by SKUs. Use for Russian requests about позиции/места товаров в поиске Ozon по фразам. ' +
@@ -97,15 +96,8 @@ export const contract = {
         'Never automatically retry browser_job or the local call, including rate-limited work; a fresh job may include only user-selected skipped or failed queries. ' +
         'status "empty" means Ozon has no data for that query, not that the SKUs were not found. ' +
         completeContractGuidance,
-    // The canonicalizer checks trimming, uniqueness after trimming and the 128-character bound, as the signer does.
-    inputSchema: object({
-        queries: described(array({ type: 'string', minLength: 1 }, { minItems: 1, maxItems: MAX_OZON_REPORT_PACKAGE_ITEMS }), `Search queries in execution order, identical to the signed job: 1-${MAX_OZON_SEARCH_POSITIONS_TEXT_LENGTH} characters after trimming, unique.`),
-        skus: described(array(positiveInteger, { minItems: 1, maxItems: MAX_OZON_SEARCH_POSITIONS_SKUS, uniqueItems: true }), "Ozon SKUs (own or competitors') in result column order, identical to the signed job."),
-        region: described({ type: 'string', minLength: 1, default: OZON_SEARCH_POSITIONS_DEFAULT_REGION }, 'City or area name as Ozon lists it, identical to the signed job; never a word taken from a query.'),
-        platform: described({ type: 'string', enum: [...OZON_SEARCH_POSITIONS_PLATFORMS], default: 'ozon' }, 'ozon is the main storefront; select is Ozon Select (brand storefront). Identical to the signed job.'),
-        triggerUrl: ozonTriggerUrlProperty,
-    }, ['queries', 'skus']),
-    outputSchema: withRunningAnswer(withOperationDiagnostic(searchPositionsResultSchema)),
+    inputSchema: object({ job_id: jobIdProperty }, ['job_id']),
+    outputSchema: withRunningAnswer(withOperationDiagnostic(withJobFailure(searchPositionsResultSchema))),
     // Read-only: Ozon only adds a checked query to the screen's input suggestions, an accepted residual, see
     // docs/architecture/residuals/ozon.md.
     annotations: liveToolAnnotations,

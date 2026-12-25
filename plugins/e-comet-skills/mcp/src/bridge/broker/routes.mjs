@@ -3,7 +3,7 @@
 import { ToolExecutionError } from '../../shared/coded-error.mjs';
 import { localMessage, MESSAGE_TYPES } from '../../transport/extension/wire.mjs';
 // `sendExtension(message)` sends to the current session and throws a typed failure when there is none.
-export const createDiagnosticSnapshotRoute = ({ connections, sendExtension, }) => ({ requestId }) => {
+export const createDiagnosticSnapshotRoute = ({ connections, sendExtension, }) => ({ requestId, recoverProfile }) => {
     // «Спросить некого» и «спрашивать нечем» — разные наблюдения. Без подключённого расширения отказ по
     // возможности приписал бы пользователю устаревшую сборку, хотя наблюдается только отсутствие подключения.
     if (!connections.extensionReady) {
@@ -14,5 +14,6 @@ export const createDiagnosticSnapshotRoute = ({ connections, sendExtension, }) =
     // An extension without diagnostic_snapshot_v2 refuses version 2, so it is asked for version 1 as before.
     sendExtension(localMessage(requestId, MESSAGE_TYPES.diagnosticSnapshot, {
         protocolVersion: connections.extensionDiagnosticSnapshotV2Ready ? 2 : 1,
+        ...(recoverProfile && connections.extensionProfileRecoveryReady ? { recoverProfile: true } : {}),
     }));
 };

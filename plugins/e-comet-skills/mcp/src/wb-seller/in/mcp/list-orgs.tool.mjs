@@ -1,12 +1,13 @@
-import { missingHandoff } from '../../../handoff/call-result.mjs';
 import { invalidArgumentsMessage, validateArguments } from '../../../mcp-protocol/registry/validate.mjs';
 import { textResult, toolFailure } from '../../../mcp-protocol/results/serialize.mjs';
 import { ToolExecutionError } from '../../../shared/coded-error.mjs';
 import { MIN_REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_GRACE_MS, REQUEST_TIMEOUT_MS } from '../../../shared/timeouts.mjs';
 import { fieldOf, isOneOf, isRecord } from '../../../shared/values.mjs';
+import { isJobId } from '../../../transport/extension/browser-job-reference.mjs';
 import { COMPARISON_FAILURE_CODE } from '../../../transport/extension/wire.mjs';
 import { browserJobRejectionDetails } from '../../../transport/failures/rejection.mjs';
 import { failureDetails, sellerCatalogFailureMessage } from '../../../transport/failures/vocabulary.mjs';
+import { jobFailureFromError } from '../../../transport/mcp/job-failure.mjs';
 import { validateListOrgsGrant } from '../../application/list-orgs-job-limits.mjs';
 import { contract, SELLER_LIST_ORGS_FAILURE_REASONS } from '../../contract/list-orgs.contract.mjs';
 import { unconfirmedSellerRelease, withSellerJobLease } from './signed-seller-job.mjs';
@@ -26,14 +27,12 @@ export const createListOrgsTool = ({ answer, authorization, sellerOperations, wi
     needsBridge: true,
     run: async (id, args = {}) => {
         const validation = validateArguments(contract.inputSchema, args);
-        if (!validation.ok) {
+        const jobId = fieldOf(args, 'job_id');
+        if (!validation.ok || !isJobId(jobId)) {
             const error = new ToolExecutionError('INVALID_TOOL_ARGUMENTS', invalidArgumentsMessage(contract.name, validation), 'arguments');
-            return answer(id, textResult(toolFailure(error), true));
+            return answer(id, textResult(jobFailureFromError(error, { stage: 'arguments', exchangeState: 'not_started' }), true));
         }
-        const triggerUrl = fieldOf(args, 'triggerUrl');
-        if (typeof triggerUrl !== 'string' || !triggerUrl)
-            return answer(id, textResult(toolFailure(missingHandoff()), true));
-        const { result, failure, releaseError } = await withSellerJobLease(authorization, triggerUrl, 'seller_list_orgs', validateListOrgsGrant, async (_job, expiresAt, lease) => {
+        const { result, failure, releaseError, authorized } = await withSellerJobLease(authorization, jobId, 'seller_list_orgs', validateListOrgsGrant, async (_job, expiresAt, lease) => {
             const stage = 'list_orgs';
             try {
                 const timeout = Math.min(REQUEST_TIMEOUT_MS, expiresAt * 1000 - Date.now() - REQUEST_TIMEOUT_GRACE_MS);
@@ -75,6 +74,11 @@ export const createListOrgsTool = ({ answer, authorization, sellerOperations, wi
             }, true));
         }
         const error = await withDownloadedUpdate(failure);
+        if (!authorized) {
+            const early = jobFailureFromError(error, { stage: 'authorization', exchangeState: 'unknown' });
+            const releaseEvidence = releaseError && { code: releaseError.code, message: releaseError.message };
+            return answer(id, textResult({ ...early, ...(releaseEvidence ? { releaseError: releaseEvidence } : {}) }, true));
+        }
         const details = browserJobRejectionDetails(error) ?? failureDetails(error);
         return answer(id, textResult({ ...toolFailure(error), ...(details ? { details } : {}), ...(releaseError ? { releaseError } : {}) }, true));
     },

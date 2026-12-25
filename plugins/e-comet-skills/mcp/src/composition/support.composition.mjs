@@ -72,7 +72,12 @@ replaceExtensionLog = (_evidence) => undefined, prepareFeedback = undefined, sub
                 diagnosis: (extensionInstall) => ({
                     operationDiagnostics: registry.operationDiagnostics,
                     getBridgeStatus: registry.bridgeStatus,
-                    ...(requestExtensionDiagnosticSnapshot ? { requestExtensionDiagnosticSnapshot } : {}),
+                    // An explicit runtime probe can fill a missing profile. Feedback and update hints stay read-only.
+                    ...(requestExtensionDiagnosticSnapshot
+                        ? {
+                            requestExtensionDiagnosticSnapshot: (timeoutMs) => requestExtensionDiagnosticSnapshot(timeoutMs, true),
+                        }
+                        : {}),
                     storageLayout,
                     now,
                     clientName: registry.clientName(),

@@ -1,5 +1,5 @@
-import { completeContractGuidance, coworkCopyStep, rejectionAndHandoffGuidance, sellerCabinetRecoveryGuidance, } from '../../transport/mcp/prose.mjs';
-import { failureDetailsSchema, toolErrorSchema, triggerUrlProperty, withOperationDiagnostic, withRunningAnswer, } from '../../transport/mcp/results.mjs';
+import { completeContractGuidance, rejectionAndHandoffGuidance, sellerCabinetRecoveryGuidance } from '../../transport/mcp/prose.mjs';
+import { failureDetailsSchema, jobIdProperty, toolErrorSchema, withJobFailure, withOperationDiagnostic, withRunningAnswer, } from '../../transport/mcp/results.mjs';
 import { array, object, objectUnion, string } from '../../transport/mcp/schema.mjs';
 export const SELLER_LIST_ORGS_FAILURE_REASONS = ['rate_limited', 'response_invalid'];
 const results = {
@@ -21,19 +21,16 @@ export const contract = {
     name: 'wb_seller_list_orgs',
     description: 'List available WB Seller companies and canonical IDs for reviews and comparisons. ' +
         'Unless its full contract is in this task, call describe_e_comet_tool({name:"wb_seller_list_orgs"}) and await it before browser_job. ' +
-        'Then call browser_job once with job {type:"seller_list_orgs"} and, after it returns, this local tool exactly once. ' +
-        'Omit triggerUrl and trigger_url. Native handoff injects it. ' +
-        'Only mcp__remote-devices__: trigger_url unchanged as triggerUrl. Keep secret. ' +
+        'Then call browser_job once with job {type:"seller_list_orgs"} and, after it returns, this local tool once with its job_id. ' +
+        'Do not pass a URL, JWT or stockpile job_ids. ' +
         completeContractGuidance,
-    inputSchema: object({ triggerUrl: triggerUrlProperty }),
-    outputSchema: withRunningAnswer(withOperationDiagnostic(objectUnion(complete, partial, failed, preparationFailure))),
+    inputSchema: object({ job_id: jobIdProperty }, ['job_id']),
+    outputSchema: withRunningAnswer(withOperationDiagnostic(withJobFailure(objectUnion(complete, partial, failed, preparationFailure)))),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     workflow: {
         appliesTo: ['browser_job', 'wb_seller_list_orgs'],
-        text: 'Read the current Wildberries Seller session’s company catalog. Call remote browser_job once with exactly job {type:"seller_list_orgs"}, then call wb_seller_list_orgs in a later step. ' +
-            'Omit triggerUrl and trigger_url. Native Codex and Claude Code hooks and the DeepSeek adapter inject authorization. ' +
-            coworkCopyStep +
-            'Keep authorization secret. Show names where available and their canonical IDs. Use a seller’s explicit choice of ID in a separately signed reviews or comparison job. ' +
+        text: 'Read the current Wildberries Seller session’s company catalog. Call remote browser_job once with exactly job {type:"seller_list_orgs"}, then call wb_seller_list_orgs in a later step with its job_id. ' +
+            'Do not pass a URL, JWT or stockpile job_ids. Show names where available and their canonical IDs. Use a seller’s explicit choice of ID in a separately signed reviews or comparison job. ' +
             'If releaseError accompanies organizations, show the companies and report that release of the read-only grant was unconfirmed. ' +
             sellerCabinetRecoveryGuidance +
             'For ENTITY_SELECTION_REQUIRED with details.reason="multiple_seller_documents", ask the seller to leave one Wildberries Seller tab in the connected profile and wait until it loads. ' +

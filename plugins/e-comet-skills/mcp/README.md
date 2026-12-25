@@ -112,24 +112,22 @@ The short `tools/list` catalog routes by intent; `describe_e_comet_tool({name})`
 
 The same lookup also supports `prepare_e_comet_feedback` and `submit_e_comet_feedback`, which share one feedback contract. Successful `tools/call` output has `schemaVersion:1`, `type:"e_comet_tool_contract"`, `requestedTool` equal to the requested name, `appliesTo:["browser_job",name]` for a signed tool (or `["prepare_e_comet_feedback","report_issue","submit_e_comet_feedback"]` for either feedback name), and a nonempty `contract` string. The JSON text content mirrors `structuredContent`. The lookup is read-only: it does not start or contact the bridge, extension, signer, or marketplace, and needs no feedback consent for a signed tool. An unsupported name or failed lookup stops that tool's workflow before authorization; do not infer authorization from a catalog description alone.
 
-Choose the matching signed tool first. If its full contract is not already available in the current task, look it up once before remote `browser_job`; reuse the known contract for another call of the same tool and look up a different selected tool separately. Follow the returned business arguments and safety limits, then await exactly one `browser_job` authorization and immediately call the matching local tool once. No discovery, status probe, prose, or other call belongs between a successful `browser_job` and that dependent local call. Preserve partial/completed results and do not automatically retry uncertain creates or rate-limited work. The [authorization handoff](#authorization-handoff) below and packaged [hook implementation](../hooks/) define the trusted transport boundary.
+Choose the matching signed tool first. If its full contract is not already available in the current task, look it up once before remote `browser_job`; reuse the known contract for another call of the same tool and look up a different selected tool separately. Follow the returned business arguments and safety limits, then await exactly one `browser_job` call and pass its returned `job_id` directly to the matching local tool (plus WB projection arguments for WB tools; Ozon tools take only `job_id`). No discovery, status probe, prose, or other call belongs between a successful `browser_job` and that dependent local call. Preserve partial/completed results and do not automatically retry uncertain creates or rate-limited work. See [Browser-job authorization](#browser-job-authorization) below.
 
 Feedback is separate: only after explicit user agreement to report an e-Comet problem, retrieve the full feedback contract before the first feedback tool and resolve the history choice as it directs. The consented dependent sequence is local `prepare_e_comet_feedback` → remote `report_issue` → local `submit_e_comet_feedback`, awaiting each stage and inserting no discovery between successful stages. It needs no `browser_job` or extension. Do not author hook-only transport fields or retry an uncertain upload. The packaged [feedback hooks](../hooks/) implement the host-specific handoff; the full native versus Cowork boundary is maintained in the private architecture document.
 
 `wb_product_images` is not a lookup target. Call it directly for public CDN image URLs; it needs no describe call, `browser_job`, or Chrome extension. A failed/rate-limited probe is not proof that a product or its photos do not exist.
 
-### Authorization handoff
+### Browser-job authorization
 
-The agent discovers the matching typed local tool first. Its description then requires sending only the small task
-descriptor to remote `browser_job` before invoking the selected local tool.
-Claude and Codex/ChatGPT Desktop use the plugin's trusted `PostToolUse` and `PreToolUse` hooks to stage and inject the
-exact opaque JWT in a one-use claim bound to the desktop session and exact local tool. The model-authored local call
-omits both trigger-field spellings, and the hook injects the transport-only field. This is an integrity guarantee, not
-a secrecy guarantee: the remote tool result may still be visible to the model, but the model does not author or
-reproduce the transport field. Hosts that do not run or cannot verify the trusted hooks fail closed. The extension
-verifies the RS256 signature, expiry, account UUID, job type, and exact signed scope. It rejects
-browser operations without matching authorization. Marketplace response bodies remain on the user's computer and do
-not pass through e-Comet backend services.
+The agent discovers the matching typed local tool first, calls remote `browser_job` with the task descriptor, and receives
+`job_id`, `expires_at`, and `next_step`. It then passes `job_id` directly to the selected local tool (Ozon tools take only
+`job_id` and read all business parameters from the verified job descriptor; WB tools keep their local projection limits).
+No plugin hook or manual token copying participates in browser-job authorization on Claude, Codex, Cowork, or DeepSeek.
+The local MCP sends `{jobId, expectedJobType}` to the Chrome extension over the native bridge. The extension fetches the
+signed job using its own e-Comet OAuth session, verifies the RS256 signature, expiry, owner UUID, job ID, job type, and
+exact signed scope before registering `jti`, and rejects operations without matching authorization. Marketplace response
+bodies remain on the user's computer and do not pass through e-Comet backend services.
 
 The plural promotion signer accepts exactly `periods:[{dateFrom,dateTo},...]`; the analytics signer accepts exactly
 `reports:[{dateFrom,dateTo,breakdown},...]`. Each signs one descriptor containing the complete caller-ordered array.

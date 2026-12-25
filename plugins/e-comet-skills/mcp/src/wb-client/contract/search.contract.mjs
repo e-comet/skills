@@ -1,5 +1,5 @@
 import { authorizationEndGuidance, authorizationWorkflow, completeContractGuidance, localBridgeFailureGuidance, rejectionAndHandoffGuidance, runningAnswerGuidance, signedDiscovery, } from '../../transport/mcp/prose.mjs';
-import { toolErrorSchema, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
+import { toolErrorSchema, withJobFailure, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
 import { array, boolean, nonNegativeInteger, object, objectUnion, positiveInteger, string } from '../../transport/mcp/schema.mjs';
 import { buyerOutcomeGuidance, liveAggregateSchemas, liveBaseProperties, liveInputSchema, liveToolAnnotations, pageSchema, resultPathGuidance, } from './live.mjs';
 const searchQuerySchema = object({
@@ -56,7 +56,7 @@ export const contract = {
         'Never automatically repeat rate-limited work; retain partial results. promoted:true is paid placement; its organic position is not observed. Incomplete pages limit any absence claim to successfully requested coverage. ' +
         completeContractGuidance,
     inputSchema: liveInputSchema('productLimitPerQuery', 'query'),
-    outputSchema: withRunningAnswer(withOperationDiagnostic(objectUnion(...liveAggregateSchemas(searchSuccessSchema), toolErrorSchema))),
+    outputSchema: withRunningAnswer(withOperationDiagnostic(withJobFailure(objectUnion(...liveAggregateSchemas(searchSuccessSchema), toolErrorSchema)))),
     annotations: liveToolAnnotations,
     workflow: {
         appliesTo: ['browser_job', 'wb_search_by_query'],

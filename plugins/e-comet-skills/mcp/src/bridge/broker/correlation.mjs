@@ -7,6 +7,7 @@ import { AUTHORIZATION_RELEASE_TIMEOUT_MS, AUTHORIZATION_SCOPE_MAX_MS, MAX_ACTIV
 import { ToolExecutionError } from '../../shared/coded-error.mjs';
 import { REQUEST_TIMEOUT_MS } from '../../shared/timeouts.mjs';
 import { isRecord } from '../../shared/values.mjs';
+import { parseJobReference } from '../../transport/extension/browser-job-reference.mjs';
 import { MESSAGE_TYPES } from '../../transport/extension/wire.mjs';
 export const CORRELATION_LIMITS = {
     requestTimeoutMs: REQUEST_TIMEOUT_MS,
@@ -244,14 +245,18 @@ export function createCorrelationBroker({ send, limits = CORRELATION_LIMITS, now
         releaseScopeInBackground(scopeId, true);
         return false;
     };
-    const requestAuthorization = (token, timeoutMs = limits.requestTimeoutMs) => {
+    const requestAuthorization = (reference, timeoutMs = limits.requestTimeoutMs) => {
+        const parsedRef = parseJobReference(reference);
+        if (!parsedRef) {
+            return Promise.reject(new ToolExecutionError('INVALID_TOOL_ARGUMENTS', 'Invalid browser job reference.', 'arguments', false));
+        }
         if (count(MESSAGE_TYPES.browserJobAuthorize) + scopes.size >= limits.maxActiveScopes) {
             return Promise.reject(new ToolExecutionError('AUTHORIZATION_SCOPE_CAPACITY_EXCEEDED', 'Too many browser job authorization scopes are active.', 'local', true));
         }
-        // The extension answers with the grant; the transform builds the lease from it.
+        // The extension answers with the grant; the transform verifies reference parity and builds the lease from it.
         return open({
             type: MESSAGE_TYPES.browserJobAuthorize,
-            payload: { token },
+            payload: parsedRef,
             timeoutMs: timeoutMs + limits.graceMs,
             timeoutError: () => new ToolExecutionError('BROWSER_JOB_AUTHORIZATION_TIMEOUT', `The extension did not authorize the browser job within ${timeoutMs} ms.`, 'extension', true),
             onFrame: (frame, control) => {
@@ -273,6 +278,33 @@ export function createCorrelationBroker({ send, limits = CORRELATION_LIMITS, now
                     : isRecord(sendResult)
                         ? sendResult
                         : {};
+                const releaseRoute = isCallable(binding.release) ? binding.release : undefined;
+                const releaseMismatched = () => {
+                    if (releaseRoute && typeof grant.authorizationId === 'string' && grant.authorizationId.length > 0) {
+                        Promise.resolve()
+                            .then(() => releaseRoute(grant.authorizationId))
+                            .catch((error) => {
+                            reportUnsettled('authorization-release-error', scopeId, isRecord(error) ? error.code : undefined);
+                        });
+                    }
+                };
+                const grantedJob = isRecord(grant.job) ? grant.job : undefined;
+                if (grantedJob?.jobId !== parsedRef.jobId) {
+                    releaseMismatched();
+                    const error = new ToolExecutionError('BROWSER_JOB_REJECTED', 'The extension returned a browser job with a different job ID.', 'authorization', false);
+                    error.details = {
+                        browserJobRejection: { schemaVersion: 1, reason: 'job_id_mismatch', exchangeState: 'received' },
+                    };
+                    throw error;
+                }
+                if (grant.jobType !== parsedRef.expectedJobType) {
+                    releaseMismatched();
+                    const error = new ToolExecutionError('BROWSER_JOB_TYPE_MISMATCH', 'The extension returned a browser job with a different job type.', 'authorization', false);
+                    error.details = {
+                        browserJobRejection: { schemaVersion: 1, reason: 'job_type_mismatch', exchangeState: 'received' },
+                    };
+                    throw error;
+                }
                 const lifetimeMs = scopeLifetime(grant);
                 const scope = {
                     authorizationId: grant.authorizationId,
@@ -281,7 +313,7 @@ export function createCorrelationBroker({ send, limits = CORRELATION_LIMITS, now
                     expiresAtMs: now() + lifetimeMs,
                     ceilingMs: scopeCeiling(grant),
                     isRouteActive: isCallable(binding.isActive) ? binding.isActive : undefined,
-                    releaseRoute: isCallable(binding.release) ? binding.release : undefined,
+                    releaseRoute,
                     expiryTimer: undefined,
                 };
                 scope.expiryTimer = setTimeout(() => {
@@ -328,9 +360,9 @@ export function createCorrelationBroker({ send, limits = CORRELATION_LIMITS, now
             },
         }).result;
     };
-    const requestDiagnosticSnapshot = (timeoutMs = limits.requestTimeoutMs) => open({
+    const requestDiagnosticSnapshot = (timeoutMs = limits.requestTimeoutMs, recoverProfile = false) => open({
         type: MESSAGE_TYPES.diagnosticSnapshot,
-        payload: {},
+        payload: recoverProfile ? { recoverProfile: true } : {},
         timeoutMs,
         unrefTimer: false,
         timeoutError: () => new ToolExecutionError('EXTENSION_DIAGNOSTIC_TIMEOUT', 'The extension diagnostic snapshot timed out.', 'extension', true),

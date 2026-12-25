@@ -1,5 +1,5 @@
 import { FETCH_ERROR_CODES } from '../../transport/extension/wire.mjs';
-import { closedValue, triggerUrlProperty } from '../../transport/mcp/results.mjs';
+import { closedValue, jobIdProperty } from '../../transport/mcp/results.mjs';
 import { array, boolean, integer, nonNegativeInteger, number, object, positiveInteger, positiveNumber, string, } from '../../transport/mcp/schema.mjs';
 import { DEFAULT_RETURNED_PRODUCTS, MAX_PRODUCT_ARTICLES, MAX_RETURNED_PRODUCTS } from '../domain/constants/limits.const.mjs';
 // What the WB buyer tools' contracts share: the live result envelope, the listing page, the projection input and the
@@ -107,10 +107,10 @@ const projectionProperties = (limitName, scope) => ({
     },
 });
 export const liveInputSchema = (...projection) => object({
-    triggerUrl: triggerUrlProperty,
+    job_id: jobIdProperty,
     // Every caller that names a limit names its scope too.
     ...(projection.length ? projectionProperties(...projection) : {}),
-});
+}, ['job_id']);
 export const resultPathGuidance = 'resultPath is only a fallback for the current call when the compact result is insufficient; it is not a cache and must not be reused for another request. ' +
     'Use it only when present. If storageWarnings accompany an absent path, preserve the inline data and explain the storage failure; never invent a file path.';
 export const buyerOutcomeGuidance = 'When stopReason is "rate_limited", Wildberries returned HTTP 429: no new work was scheduled after that observation, while already in-flight requests may finish. ' +

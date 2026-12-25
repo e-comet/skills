@@ -1,5 +1,5 @@
 import { authorizationEndGuidance, authorizationWorkflow, completeContractGuidance, localBridgeFailureGuidance, rejectionAndHandoffGuidance, runningAnswerGuidance, signedDiscovery, } from '../../transport/mcp/prose.mjs';
-import { toolErrorSchema, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
+import { toolErrorSchema, withJobFailure, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
 import { array, boolean, integer, nonNegativeInteger, object, objectUnion, positiveInteger, string } from '../../transport/mcp/schema.mjs';
 import { buyerErrorProperties, buyerOutcomeGuidance, liveAggregateSchemas, liveBaseProperties, liveInputSchema, liveToolAnnotations, resultPathGuidance, } from './live.mjs';
 const checkProductSchema = object({
@@ -58,7 +58,7 @@ export const contract = {
         'Never automatically repeat rate-limited work; retain partial results. found:true/false means found/not found for that phrase; request_failed or card_failed means incomplete, not not found. Never interpret pagesChecked as rank or ordinary search depth, or claim absence from all WB results. ' +
         completeContractGuidance,
     inputSchema: liveInputSchema(),
-    outputSchema: withRunningAnswer(withOperationDiagnostic(objectUnion(...liveAggregateSchemas(checkSuccessSchema), toolErrorSchema))),
+    outputSchema: withRunningAnswer(withOperationDiagnostic(withJobFailure(objectUnion(...liveAggregateSchemas(checkSuccessSchema), toolErrorSchema)))),
     annotations: liveToolAnnotations,
     workflow: {
         appliesTo: ['browser_job', 'wb_check_by_query'],

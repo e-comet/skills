@@ -5,13 +5,11 @@ import { isOneOf, isRecord } from '../../../../shared/values.mjs';
 import { queryCodexAppServer } from './app-server.mjs';
 import { hookPermissionsFactsSchema } from '../../../../transport/diagnostics/facts.mjs';
 import { diagnosticCheck } from '../../../../transport/diagnostics/vocabulary.mjs';
-import { CHECKING_PLUGIN_VERSION, RESTORING_BROWSER_AUTHORIZATION, RESTORING_FEEDBACK_AUTHORIZATION, SECURING_BROWSER_AUTHORIZATION, SECURING_FEEDBACK_AUTHORIZATION, } from '../../../../transport/mcp/hook-status.mjs';
+import { CHECKING_PLUGIN_VERSION, RESTORING_FEEDBACK_AUTHORIZATION, SECURING_FEEDBACK_AUTHORIZATION, } from '../../../../transport/mcp/hook-status.mjs';
 const PLUGIN_ID = 'e-comet-skills';
 const EXPECTED_HOOKS = new Set([
-    'preToolUse:browser_authorization_restore',
     'preToolUse:update_check',
     'preToolUse:feedback_authorization_restore',
-    'postToolUse:browser_authorization_capture',
     'postToolUse:feedback_authorization_capture',
 ]);
 const EVENT_NAMES = ['preToolUse', 'postToolUse', 'postToolUseFailure'];
@@ -21,8 +19,6 @@ const isPluginHook = (hook) => isRecord(hook) && typeof hook.pluginId === 'strin
 const hookFamily = (hook) => {
     const key = `${String(hook.eventName)}:${String(hook.statusMessage)}`;
     const families = {
-        [`preToolUse:${RESTORING_BROWSER_AUTHORIZATION}`]: 'browser_authorization_restore',
-        [`postToolUse:${SECURING_BROWSER_AUTHORIZATION}`]: 'browser_authorization_capture',
         [`preToolUse:${CHECKING_PLUGIN_VERSION}`]: 'update_check',
         [`preToolUse:${RESTORING_FEEDBACK_AUTHORIZATION}`]: 'feedback_authorization_restore',
         [`postToolUse:${SECURING_FEEDBACK_AUTHORIZATION}`]: 'feedback_authorization_capture',

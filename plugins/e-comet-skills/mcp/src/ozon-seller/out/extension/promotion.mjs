@@ -1,6 +1,7 @@
 import { REQUEST_TIMEOUT_GRACE_MS } from '../../../bridge/limits.mjs';
 import { OZON_PROMOTION_OPERATION_MAX_MS } from '../../domain/constants/limits.const.mjs';
 import { normalizeOzonPromotionError, ozonPromotionError } from '../../domain/converters/errors.converter.mjs';
+import { createOzonSlot } from './operation-slot.mjs';
 import { isValidOzonPromotionOperation } from './validators.mjs';
 import { isPositiveSafeInteger, isRecord } from '../../../shared/values.mjs';
 import { ARTIFACT_MAX_FILE_BYTES } from '../../../storage/limits.mjs';
@@ -14,7 +15,7 @@ const isValidOzonPromotionTimeout = (value) => isPositiveSafeInteger(value) && v
  * shape before it is sent through `route`; its workbook streams through the caller's handlers, in order, and the result
  * follows the stream's end. `reservation` is the one Ozon reservation it shares with the package state machine.
  */
-export const createOzonPromotion = ({ correlation, route, reservation, }) => {
+export const createOzonPromotion = ({ correlation, route, reservation, slot = createOzonSlot(reservation), }) => {
     const consumed = new WeakSet();
     const reportUnsettled = (kind, requestId, detail) => correlation.reportUnsettled(kind, requestId, detail);
     // Every frame of the one Ozon promotion operation, by its id. Parse boundary: stream frame payloads were checked by
@@ -103,7 +104,8 @@ export const createOzonPromotion = ({ correlation, route, reservation, }) => {
                 : 'The Ozon promotion operation deadline exceeds the eight-minute lifecycle limit.'));
         }
         const boundedTimeout = Math.min(timeout, deadlineRemaining, OZON_PROMOTION_OPERATION_MAX_MS);
-        if (reservation.current !== null) {
+        const slotHeldByScope = slot.owns(authorizationScopeId);
+        if (reservation.current !== null && !slotHeldByScope) {
             return Promise.reject(ozonPromotionError('OZON_AUTHORIZATION_REJECTED', 'Another Ozon promotion operation is already pending.'));
         }
         if (route === undefined) {
@@ -141,7 +143,14 @@ export const createOzonPromotion = ({ correlation, route, reservation, }) => {
             createState: (control) => {
                 pending.resolve = control.resolve;
                 pending.reject = control.reject;
-                reservation.current = { kind: 'promotion-single', pending };
+                if (slotHeldByScope) {
+                    if (!slot.adopt(authorizationScopeId, 'promotion-single', pending)) {
+                        throw ozonPromotionError('OZON_AUTHORIZATION_REJECTED', 'Another Ozon promotion operation is already pending.');
+                    }
+                }
+                else {
+                    reservation.current = { kind: 'promotion-single', pending };
+                }
                 return pending;
             },
             via: (frame) => route({ requestId: frame.id, ...frame.payload }),

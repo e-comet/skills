@@ -78,6 +78,7 @@ const bridgeStatusSchema = described(object({
     comspec: described({ type: 'string', enum: [...BRIDGE_COMSPEC_STATES] }, 'Whether the Windows ComSpec variable names an existing cmd.exe, read by the last tool call that found no broker or runtime extension_log diagnosis; unknown when this process has no ComSpec, since it sees its host environment, not the browser one; present only on Windows with code BRIDGE_HOST_START_FAILED.'),
     extensionConnected: described(boolean, 'Whether this process currently holds an extension session through a broker.'),
     browserJobSupported: described(boolean, 'Whether the effective route advertised browser-job support; it does not prove a particular operation will succeed.'),
+    jobByIdSupported: described(boolean, 'Whether the effective route advertised job-ID browser-job authorization (browser_job_by_id@1).'),
     state: described({
         type: 'string',
         enum: [

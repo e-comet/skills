@@ -6,6 +6,7 @@ import { OZON_PROMOTION } from '../ozon-seller/out/extension/promotion.mjs';
 import { ToolExecutionError } from '../shared/coded-error.mjs';
 import { REQUEST_TIMEOUT_MS } from '../shared/timeouts.mjs';
 import { MESSAGE_TYPES, SELLER_SCOPE_DURATION_MS } from '../transport/extension/wire.mjs';
+import { parseJobReference } from '../transport/extension/browser-job-reference.mjs';
 import { safeFeedbackProperty } from '../transport/failures/evidence.mjs';
 import { pendingComparisonStage, SELLER_OPERATION } from '../wb-seller/out/extension/operations.mjs';
 // The family half of the request broker: the WB fetch, the seller operations and the Ozon operations are wb-client's,
@@ -86,13 +87,21 @@ export class RequestBroker {
     }
     // Hands a request's frame to today's route: the session requests' routes, or the family's.
     #route({ id, type, payload }) {
-        if (type === MESSAGE_TYPES.browserJobAuthorize)
-            return this.routeAuthorization({ requestId: id, token: 'token' in payload ? payload.token : undefined });
+        if (type === MESSAGE_TYPES.browserJobAuthorize) {
+            const reference = parseJobReference(payload);
+            if (!reference) {
+                throw new ToolExecutionError('INVALID_TOOL_ARGUMENTS', 'Invalid browser job reference.', 'arguments', false);
+            }
+            return this.routeAuthorization({ requestId: id, reference });
+        }
         // A diagnostic snapshot is requested only with its route.
         if (type === MESSAGE_TYPES.diagnosticSnapshot) {
             if (!this.routeDiagnosticSnapshot)
                 throw new TypeError('Diagnostic snapshot routing is unavailable.');
-            return this.routeDiagnosticSnapshot({ requestId: id });
+            return this.routeDiagnosticSnapshot({
+                requestId: id,
+                ...('recoverProfile' in payload && payload.recoverProfile === true ? { recoverProfile: true } : {}),
+            });
         }
         // A family request has its route; a missing one throws as it always did.
         const routeName = FAMILY_ROUTES[type];
@@ -166,11 +175,11 @@ export class RequestBroker {
     rejectDiagnosticSnapshot(requestId, error) {
         return this.#deliver(MESSAGE_TYPES.diagnosticSnapshot, 'diagnostic-snapshot-error', requestId, safeFeedbackProperty(error, 'code'), { type: 'error', payload: error });
     }
-    requestDiagnosticSnapshot(timeout = this.defaultTimeout) {
+    requestDiagnosticSnapshot(timeout = this.defaultTimeout, recoverProfile = false) {
         if (this.routeDiagnosticSnapshot === undefined) {
             return Promise.reject(new ToolExecutionError('UNSUPPORTED_CAPABILITY', 'Extension diagnostics are unavailable.', 'extension', false));
         }
-        return this.correlation.requestDiagnosticSnapshot(timeout);
+        return this.correlation.requestDiagnosticSnapshot(timeout, recoverProfile);
     }
     resolveAuthorization(requestId, authorization) {
         return this.#deliver(MESSAGE_TYPES.browserJobAuthorize, 'authorization-result', requestId, undefined, {
@@ -195,8 +204,8 @@ export class RequestBroker {
     }
     // The job's lease: the correlation broker's binding (its id, scope, attested job type, signed job and expiry), the grant,
     // whether the scope is still active, and its release methods.
-    requestAuthorization(token, timeout = this.defaultTimeout) {
-        return this.correlation.requestAuthorization(token, timeout).then((lease) => ({
+    requestAuthorization(reference, timeout = this.defaultTimeout) {
+        return this.correlation.requestAuthorization(reference, timeout).then((lease) => ({
             id: lease.id,
             scopeId: lease.scopeId,
             jobType: lease.jobType,

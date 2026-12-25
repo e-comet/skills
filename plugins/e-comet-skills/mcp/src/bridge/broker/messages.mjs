@@ -6,7 +6,8 @@ import { safeExternalToolError } from './sanitize.mjs';
 import { bridgeCauseError } from '../cause.mjs';
 import { markRequestNotSent, ToolExecutionError } from '../../shared/coded-error.mjs';
 import { hasOnlyOwnKeys, isNonNegativeSafeInteger, isOneOf, isRecord } from '../../shared/values.mjs';
-import { DIAGNOSTIC_SNAPSHOT_CAPABILITY, DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY, EXTENSION_TO_CLIENT_MESSAGE_TYPES, localMessage, MESSAGE_TYPES, OZON_ANALYTICS_CAPABILITY, OZON_BESTSELLERS_CAPABILITY, OZON_PROMOTION_CAPABILITY, OZON_PROMOTION_PACKAGE_CAPABILITY, OZON_SEARCH_POSITIONS_CAPABILITY, PENDING_UPDATE_VERSION_PATTERN, SELLER_CARD_COMPARISON_CAPABILITY, SELLER_LIST_ORGS_CAPABILITY, } from '../../transport/extension/wire.mjs';
+import { DIAGNOSTIC_SNAPSHOT_CAPABILITY, DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY, PROFILE_RECOVERY_CAPABILITY, EXTENSION_TO_CLIENT_MESSAGE_TYPES, localMessage, MESSAGE_TYPES, OZON_ANALYTICS_CAPABILITY, OZON_BESTSELLERS_CAPABILITY, OZON_PROMOTION_CAPABILITY, OZON_PROMOTION_PACKAGE_CAPABILITY, OZON_SEARCH_POSITIONS_CAPABILITY, PENDING_UPDATE_VERSION_PATTERN, SELLER_CARD_COMPARISON_CAPABILITY, SELLER_LIST_ORGS_CAPABILITY, WB_FILTERS_BY_QUERY_CAPABILITY, } from '../../transport/extension/wire.mjs';
+import { JOB_BY_ID_CAPABILITY } from '../../transport/extension/browser-job-reference.mjs';
 import { parseBrowserJobRejection } from '../../transport/failures/rejection.mjs';
 // The frame checks the family validators share.
 export const MAX_ID_LENGTH = 128;
@@ -141,8 +142,13 @@ export const createSessionMessages = ({ connections, requestBroker, log, broadca
             requestBroker.invalidateAuthorizationWork();
         const announced = isRecord(facts) ? facts : {};
         const capabilities = Array.isArray(announced.capabilities) ? announced.capabilities : [];
+        const stringCapabilities = capabilities.filter((item) => typeof item === 'string');
         const previous = connections.connectExtension(session, {
             browserJobSupported: capabilities.includes('browser_job'),
+            jobByIdSupported: capabilities.includes(JOB_BY_ID_CAPABILITY),
+            wbFetchSupported: capabilities.includes('wb_fetch'),
+            wbFiltersByQuerySupported: capabilities.includes(WB_FILTERS_BY_QUERY_CAPABILITY),
+            sellerReviewsSupported: capabilities.includes('seller_reviews'),
             sellerCardComparisonSupported: capabilities.includes(SELLER_CARD_COMPARISON_CAPABILITY),
             sellerListOrgsSupported: capabilities.includes(SELLER_LIST_ORGS_CAPABILITY),
             ozonSellerPromotionReportSupported: capabilities.includes(OZON_PROMOTION_CAPABILITY),
@@ -152,6 +158,8 @@ export const createSessionMessages = ({ connections, requestBroker, log, broadca
             ozonSearchPositionsSupported: capabilities.includes(OZON_SEARCH_POSITIONS_CAPABILITY),
             diagnosticSnapshotSupported: capabilities.includes(DIAGNOSTIC_SNAPSHOT_CAPABILITY),
             diagnosticSnapshotV2Supported: capabilities.includes(DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY),
+            profileRecoverySupported: capabilities.includes(PROFILE_RECOVERY_CAPABILITY),
+            capabilities: stringCapabilities,
             version: typeof announced.extensionVersion === 'string' ? announced.extensionVersion : undefined,
         });
         previous?.close();

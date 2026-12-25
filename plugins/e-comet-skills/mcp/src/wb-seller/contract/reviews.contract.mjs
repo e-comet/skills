@@ -1,5 +1,5 @@
-import { BRIDGE_FAILURE_GUIDANCE, authorizationEndGuidance, completeContractGuidance, coworkCopyStep, rejectionAndHandoffGuidance, runningAnswerGuidance, signedDiscovery, } from '../../transport/mcp/prose.mjs';
-import { failureDetailsSchema, fileDeliverySchema, toolErrorSchema, triggerUrlProperty, withOperationDiagnostic, withRunningAnswer, } from '../../transport/mcp/results.mjs';
+import { BRIDGE_FAILURE_GUIDANCE, authorizationEndGuidance, completeContractGuidance, rejectionAndHandoffGuidance, runningAnswerGuidance, signedDiscovery, } from '../../transport/mcp/prose.mjs';
+import { failureDetailsSchema, fileDeliverySchema, jobIdProperty, toolErrorSchema, withJobFailure, withOperationDiagnostic, withRunningAnswer, } from '../../transport/mcp/results.mjs';
 import { array, boolean, nonNegativeInteger, object, objectUnion, positiveInteger, string } from '../../transport/mcp/schema.mjs';
 const sellerArtifactSchema = object({
     name: string,
@@ -41,10 +41,8 @@ const sellerReviewsSuccessSchema = object({
     releaseError: toolErrorSchema,
 }, ['ok', 'status', 'jobType', 'jobId', 'exports']);
 const sellerReviewsContract = 'Original WB seller-review XLSX. ' +
-    'Call remote browser_job once: job {type:"seller_reviews",exports:[{product_id?:int,dateFrom?,dateTo?,isAnswered?:bool,ratings?:[1|2|3|4|5,...],content?},...],org?}, then this tool once it returns, never in the same parallel step. ' +
-    'Trusted Claude Code/Codex hooks inject authorization: omit triggerUrl/trigger_url. ' +
-    coworkCopyStep +
-    'Never decode, print, edit or expose it. ' +
+    'Call remote browser_job once: job {type:"seller_reviews",exports:[{product_id?:int,dateFrom?,dateTo?,isAnswered?:bool,ratings?:[1|2|3|4|5,...],content?},...],org?}, then this tool with its job_id once it returns, never in the same parallel step. ' +
+    'Never stockpile job_ids, send a URL/JWT, or expose secrets. ' +
     'Never infer authorization failure from status. ' +
     rejectionAndHandoffGuidance +
     'Repeat host tool search up to 3x for a missing tool; never repeat browser_job or this tool; explain confirmed errors. ' +
@@ -85,8 +83,8 @@ export const contract = {
         signedDiscovery('wb_seller_reviews', 'seller_reviews') +
         'Return all private resource links, preserve completed workbooks and summarize failed/skipped work; bytes never enter model context. Artifacts are retained for 24 hours. Never automatically retry rate limits or uncertain creates, or regenerate completed reports for delivery failure; recover the same original workbook. ' +
         completeContractGuidance,
-    inputSchema: object({ triggerUrl: triggerUrlProperty }),
-    outputSchema: withRunningAnswer(withOperationDiagnostic(objectUnion(sellerReviewsSuccessSchema, toolErrorSchema))),
+    inputSchema: object({ job_id: jobIdProperty }, ['job_id']),
+    outputSchema: withRunningAnswer(withOperationDiagnostic(withJobFailure(objectUnion(sellerReviewsSuccessSchema, toolErrorSchema)))),
     annotations: reportToolAnnotations,
     workflow: {
         appliesTo: ['browser_job', 'wb_seller_reviews'],

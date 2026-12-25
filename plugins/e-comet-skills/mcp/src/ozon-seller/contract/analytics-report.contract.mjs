@@ -1,9 +1,8 @@
-import { ozonPackageAuthorizationWorkflow, ozonPackageError, ozonTriggerUrlProperty, packageItemSchemas, packageResultSchema, promotionPeriodFields, reportToolAnnotations, } from './reports.mjs';
-import { MAX_OZON_REPORT_PACKAGE_ITEMS } from '../domain/constants/limits.const.mjs';
+import { ozonPackageAuthorizationWorkflow, ozonPackageError, packageItemSchemas, packageResultSchema, promotionPeriodFields, reportToolAnnotations, } from './reports.mjs';
 import { OZON_ANALYTICS_TERMINAL_CODE_STAGES } from '../../transport/extension/wire.mjs';
 import { BRIDGE_FAILURE_GUIDANCE, authorizationEndGuidance, completeContractGuidance, packageSafety, rejectionAndHandoffGuidance, reportDeliveryGuidance, runningAnswerGuidance, signedDiscovery, } from '../../transport/mcp/prose.mjs';
-import { withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
-import { array, nonNegativeInteger, object } from '../../transport/mcp/schema.mjs';
+import { jobIdProperty, withJobFailure, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
+import { nonNegativeInteger, object } from '../../transport/mcp/schema.mjs';
 const ozonAnalyticsArtifactSchema = object({
     name: { type: 'string', pattern: '^ozon-seller-analytics-(period|daily)-\\d{4}-\\d{2}-\\d{2}-\\d{4}-\\d{2}-\\d{2}\\.xlsx$' },
     mimeType: { const: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
@@ -34,15 +33,8 @@ export const contract = {
         signedDiscovery('ozon_seller_analytics_report', 'ozon_seller_analytics_report') +
         packageSafety +
         completeContractGuidance,
-    inputSchema: object({
-        reports: array(object(analyticsReportFields, ['dateFrom', 'dateTo', 'breakdown']), {
-            minItems: 1,
-            maxItems: MAX_OZON_REPORT_PACKAGE_ITEMS,
-            uniqueItems: true,
-        }),
-        triggerUrl: ozonTriggerUrlProperty,
-    }, ['reports']),
-    outputSchema: withRunningAnswer(withOperationDiagnostic(packageResultSchema('ozon_seller_analytics_report', 'reports', analyticsPackageItems))),
+    inputSchema: object({ job_id: jobIdProperty }, ['job_id']),
+    outputSchema: withRunningAnswer(withOperationDiagnostic(withJobFailure(packageResultSchema('ozon_seller_analytics_report', 'reports', analyticsPackageItems)))),
     annotations: reportToolAnnotations,
     workflow: {
         appliesTo: ['browser_job', 'ozon_seller_analytics_report'],

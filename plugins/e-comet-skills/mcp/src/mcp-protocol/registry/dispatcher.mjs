@@ -16,7 +16,7 @@ const withPendingUpdate = (error, pendingUpdateVersion) => {
     const end = error.message.indexOf('. ');
     error.message =
         `${end < 0 ? error.message : error.message.slice(0, end + 1)} The extension update ${pendingUpdateVersion} is already ` +
-            'downloaded: ask the user to restart the browser, or apply the update on app.e-comet.io, then request a new browser job and retry.';
+            'downloaded: ask the user to restart the browser, or apply the update on app.e-comet.io, then retry with the same valid job_id.';
     return error;
 };
 // A failing call waits at most this long for the snapshot that may name a downloaded update.

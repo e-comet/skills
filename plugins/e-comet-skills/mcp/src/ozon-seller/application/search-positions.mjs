@@ -1,7 +1,7 @@
 import { validateAuthorizedJobLimits } from './job-limits.mjs';
 import { ozonDescriptorRejected } from '../domain/converters/errors.converter.mjs';
 import { ozonPackageDeadline, ozonPackageStopReason } from '../domain/converters/package-result.converter.mjs';
-import { canonicalSearchPositionsRequest, isValidOzonSearchPositionsDetails, sameSearchPositionsRequest, } from '../domain/policies/search-positions.policy.mjs';
+import { isValidOzonSearchPositionsDetails } from '../domain/policies/search-positions.policy.mjs';
 import { ToolExecutionError } from '../../shared/coded-error.mjs';
 import { countRunProgress } from '../../shared/run-progress.mjs';
 import { isRecord } from '../../shared/values.mjs';
@@ -85,16 +85,13 @@ export const rejectedOzonSearchPositions = (request, error) => {
     const safe = safeOzonSearchPositionsError(error);
     return positionsResult(request, request.queries.map((query, itemIndex) => ({ itemIndex, query, status: 'skipped' })), { code: safe.code, error: safe });
 };
-export const executeOzonSearchPositionsJob = async ({ authorization, request, requestOzonReportPackage, now = Date.now, foreignJobs = undefined, }) => {
+export const executeOzonSearchPositionsJob = async ({ authorization, requestOzonReportPackage, now = Date.now, foreignJobs = undefined, }) => {
     let signed;
     try {
-        validateAuthorizedJobLimits(authorization, foreignJobs);
-        const grant = isRecord(authorization) ? authorization : {};
-        if (grant.jobType !== JOB_TYPE)
+        const canonical = validateAuthorizedJobLimits(authorization, foreignJobs);
+        if (canonical?.jobType !== JOB_TYPE)
             throw new Error('Wrong Ozon search positions job type');
-        signed = canonicalSearchPositionsRequest(request);
-        if (!sameSearchPositionsRequest(signed, grant.job))
-            throw new Error('Signed Ozon search positions request does not match');
+        signed = canonical.request;
     }
     catch (error) {
         throw (ozonDescriptorRejected(error) ??

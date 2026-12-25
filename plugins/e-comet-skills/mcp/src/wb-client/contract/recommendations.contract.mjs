@@ -1,5 +1,5 @@
 import { authorizationEndGuidance, authorizationWorkflow, completeContractGuidance, localBridgeFailureGuidance, rejectionAndHandoffGuidance, runningAnswerGuidance, signedDiscovery, } from '../../transport/mcp/prose.mjs';
-import { toolErrorSchema, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
+import { toolErrorSchema, withJobFailure, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
 import { array, boolean, nonNegativeInteger, nullableNonNegativeInteger, object, objectUnion, positiveInteger, } from '../../transport/mcp/schema.mjs';
 import { buyerOutcomeGuidance, liveAggregateSchemas, liveBaseProperties, liveInputSchema, liveToolAnnotations, pageSchema, resultPathGuidance, } from './live.mjs';
 const recommendationArticleSchema = object({
@@ -67,7 +67,7 @@ export const contract = {
         'Never automatically repeat rate-limited work; retain partial results. Group by sourceNmId; absence is limited to the successfully requested part of that source shelf. Disclose failed pages, complete:false and truncatedByLocalLimit:true. ' +
         completeContractGuidance,
     inputSchema: liveInputSchema('productLimitPerSource', 'source product'),
-    outputSchema: withRunningAnswer(withOperationDiagnostic(objectUnion(...liveAggregateSchemas(recommendationsSuccessSchema), toolErrorSchema))),
+    outputSchema: withRunningAnswer(withOperationDiagnostic(withJobFailure(objectUnion(...liveAggregateSchemas(recommendationsSuccessSchema), toolErrorSchema)))),
     annotations: liveToolAnnotations,
     workflow: {
         appliesTo: ['browser_job', 'wb_recommendations_by_product'],

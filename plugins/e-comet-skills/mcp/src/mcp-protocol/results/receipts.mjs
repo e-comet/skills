@@ -1,4 +1,5 @@
 import { isOneOf, isRecord } from '../../shared/values.mjs';
+import { isJobFailure, jobRetryDisposition } from '../../transport/mcp/job-failure.mjs';
 import { closedOutcomeFields } from '../../transport/mcp/results.mjs';
 // A diagnosis may come several calls after the operation it asks about; eight completions cover a typical recovery.
 const RECEIPTS_KEPT = 8;
@@ -56,6 +57,13 @@ export const operationFactsFromResult = (toolName, result) => {
         ...((fields.reason ?? fields.stopReason) ? { reason: fields.reason ?? fields.stopReason } : {}),
     };
     const facts = (disposition) => ({ ...named, ...disposition });
+    if (isJobFailure(value)) {
+        return facts({
+            stage: value.stage,
+            outcome: 'failed',
+            retryDisposition: jobRetryDisposition(value),
+        });
+    }
     if (code === 'CREATE_OUTCOME_UNKNOWN' ||
         itemCodes.includes('CREATE_OUTCOME_UNKNOWN') ||
         itemCodes.includes('REPORT_CREATE_OUTCOME_UNKNOWN') ||
@@ -74,8 +82,7 @@ export const operationFactsFromResult = (toolName, result) => {
     if (value.ok === false && typeof value.status === 'string' && code === undefined) {
         return facts({ stage, outcome: value.status === 'partial' ? 'partial' : 'failed', retryDisposition: 'forbidden' });
     }
-    if (code === 'BROWSER_JOB_HANDOFF_REQUIRED' ||
-        code === 'FEEDBACK_HOOK_HANDOFF_UNAVAILABLE' ||
+    if (code === 'FEEDBACK_HOOK_HANDOFF_UNAVAILABLE' ||
         code === 'FEEDBACK_CLAIM_INVALID' ||
         code === 'BROWSER_JOB_AUTHORIZATION_TIMEOUT' ||
         code === 'OZON_AUTHORIZATION_REJECTED') {

@@ -16,7 +16,7 @@ export const deriveBridgeDiagnostics = (raw) => {
     // This snapshot has no task intent; recovery belongs to the selected typed operation.
     if (raw.code === 'connecting' && !raw.extensionConnected)
         state = 'initializing';
-    else if (raw.extensionConnected && !raw.browserJobSupported)
+    else if (raw.extensionConnected && (!raw.browserJobSupported || !raw.jobByIdSupported))
         state = 'extension_update_required';
     else if (raw.extensionConnected && raw.browserContext?.state !== 'known')
         state = 'extension_context_unknown';

@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { chmod, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createClaimMarker, ensurePrivateStoreDirectory } from '../../../../handoff/grants/file-store.mjs';
-import { GRANT_POLICIES } from '../../../../handoff/grants/policy.mjs';
 import { hashSessionId as sessionHash, isValidSessionId, SESSION_ID_MAX_BYTES } from '../../../../handoff/session.mjs';
 import { loadHookSecret, signHookFields } from '../../../../handoff/signature.mjs';
 import { resolvePluginDataRoot } from '../../../../storage/files/layout.mjs';
@@ -13,6 +11,42 @@ import { ARTIFACT_ID_PATTERN, CLOCK_SKEW_MS, FeedbackHandoffError, grantRefreshR
 import { safeFeedbackProperty, withFeedbackOperation } from '../../../../transport/failures/evidence.mjs';
 // The handoff's records in the host's plugin data: one prepared record and one grant per session, published by rename,
 // and the claim marker that elects one submit.
+// One grant per session. WHY: the grant must survive ordinary Post->Pre scheduling (5 s) and the start of the PUT
+// (30 s); its expiry is not coupled to the uploader's longer wall deadline for completing an already-started
+// request. A claim marker older than any hook run is reclaimed after 60 s.
+export const GRANT_POLICIES = {
+    FEEDBACK: { minStageRemainingMs: 35_000, minClaimRemainingMs: 30_000, staleMarkerMs: 60_000 },
+};
+export const ensurePrivateStoreDirectory = async (dataDirectory) => {
+    await mkdir(dataDirectory, { recursive: true, mode: 0o700 });
+    if (process.platform !== 'win32') {
+        await chmod(dataDirectory, 0o700);
+    }
+};
+// The one-use election: exclusive creation of the marker, which exactly one caller passes on every filesystem the
+// plugin ships on. Under a policy with `staleMarkerMs`, a marker left by a hook killed mid-claim would deny every
+// later claim of the session, so one older than any possible run is removed with `remove` and the election retried
+// once. Age is the file's own clock, like every other sweep. Two claimers that both observe one stale marker can each
+// remove what the other just created and both hold the election; for feedback the outcome is one repeated PUT of the
+// same archive to the same object key, which storage answers with 412. See docs/architecture/residuals/feedback.md.
+export const createClaimMarker = async (markerPath, { staleMarkerMs, remove }) => {
+    const create = () => writeFile(markerPath, '', { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+    if (staleMarkerMs === undefined)
+        return create();
+    try {
+        await create();
+        return;
+    }
+    catch (error) {
+        if (safeFeedbackProperty(error, 'code') !== 'EEXIST')
+            throw error;
+    }
+    const metadata = await stat(markerPath).catch(() => undefined);
+    if (metadata !== undefined && Date.now() - metadata.mtimeMs > staleMarkerMs) {
+        await remove(markerPath).catch(() => undefined);
+    }
+    await create();
+};
 const MAX_STATE_FILE_BYTES = 64 * 1024;
 const STORE_DIRECTORY = 'feedback-handoff-v1';
 const STATE_FILE_PATTERN = /^([a-f0-9]{64})\.(prepared|grant)\.json$/;

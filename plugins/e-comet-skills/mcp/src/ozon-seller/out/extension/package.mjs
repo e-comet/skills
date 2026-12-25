@@ -3,6 +3,7 @@ import { MAX_OZON_REPORT_PACKAGE_ITEMS, OZON_PROMOTION_OPERATION_MAX_MS } from '
 import { normalizeOzonPromotionError, ozonPromotionError } from '../../domain/converters/errors.converter.mjs';
 import { isOzonPackageNotStarted } from '../../domain/converters/package-result.converter.mjs';
 import { isSearchPositionsSkuList } from '../../domain/policies/search-positions.policy.mjs';
+import { createOzonSlot } from './operation-slot.mjs';
 import { isValidOzonSearchPositionsResult } from './validators.mjs';
 import { hasExactOwnKeys, isRecord } from '../../../shared/values.mjs';
 import { ARTIFACT_MAX_FILE_BYTES } from '../../../storage/limits.mjs';
@@ -69,7 +70,7 @@ const exactOzonPackageItemsEqual = (family, requested, signed) => {
  * result-only family (search positions) with its result alone. `reservation` is the one Ozon reservation it shares with
  * the promotion state machine.
  */
-export const createOzonPackage = ({ correlation, route, reservation, }) => {
+export const createOzonPackage = ({ correlation, route, reservation, slot = createOzonSlot(reservation), }) => {
     const consumed = new WeakSet();
     const reportUnsettled = (kind, requestId, detail) => correlation.reportUnsettled(kind, requestId, detail);
     // A frame that waited for the previous item's result goes back to its request as the session delivered it.
@@ -388,7 +389,8 @@ export const createOzonPackage = ({ correlation, route, reservation, }) => {
                 ? 'The signed Ozon report package authorization expires before one item can finish.'
                 : 'The Ozon report package deadline has already expired.'));
         }
-        if (reservation.current !== null) {
+        const slotHeldByScope = slot.owns(authorizationScopeId);
+        if (reservation.current !== null && !slotHeldByScope) {
             return rejectBeforeStart(ozonPromotionError('OZON_ADMISSION_CAPACITY_EXHAUSTED', 'Another Ozon report operation is already pending.'));
         }
         if (route === undefined) {
@@ -440,7 +442,14 @@ export const createOzonPackage = ({ correlation, route, reservation, }) => {
             createState: (control) => {
                 pending.resolve = control.resolve;
                 pending.reject = control.reject;
-                reservation.current = { kind: `${family}-package`, pending };
+                if (slotHeldByScope) {
+                    if (!slot.adopt(authorizationScopeId, `${family}-package`, pending)) {
+                        throw ozonPromotionError('OZON_ADMISSION_CAPACITY_EXHAUSTED', 'Another Ozon report operation is already pending.');
+                    }
+                }
+                else {
+                    reservation.current = { kind: `${family}-package`, pending };
+                }
                 return pending;
             },
             via: (frame) => route({ requestId: frame.id, ...frame.payload }),

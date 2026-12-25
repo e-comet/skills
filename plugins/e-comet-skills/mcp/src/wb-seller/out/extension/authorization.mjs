@@ -1,12 +1,11 @@
 import { bridgeCauseError } from '../../../bridge/cause.mjs';
-import { extractBrowserJobToken } from '../../../handoff/call-result.mjs';
 import { ToolExecutionError } from '../../../shared/coded-error.mjs';
 /**
- * A signed job's lease: the bridge must have a broker, whose absence is its cause, and the extension authorizes the token
- * the trigger URL carries.
+ * A signed job's lease: the bridge must have a broker, whose absence is its cause, and the extension authorizes the
+ * reference by job_id.
  */
 export const createAuthorization = ({ ensureBroker, requestBrowserJobAuthorization, capability, }) => ({
-    authorize: async (triggerUrl) => {
+    authorize: async (reference) => {
         const route = await ensureBroker();
         if (!route.ok)
             throw bridgeCauseError(route);
@@ -17,6 +16,6 @@ export const createAuthorization = ({ ensureBroker, requestBrowserJobAuthorizati
             if (!supported)
                 throw new ToolExecutionError('EXTENSION_UPDATE_REQUIRED', `Update the connected e-Comet Chrome extension to use ${capability.operation}.`, 'extension');
         }
-        return requestBrowserJobAuthorization(extractBrowserJobToken(triggerUrl));
+        return requestBrowserJobAuthorization(reference);
     },
 });

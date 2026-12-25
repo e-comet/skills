@@ -1,6 +1,6 @@
 import { FETCH_ERROR_CODES } from '../../transport/extension/wire.mjs';
 import { authorizationEndGuidance, authorizationWorkflow, completeContractGuidance, localBridgeFailureGuidance, rejectionAndHandoffGuidance, runningAnswerGuidance, signedDiscovery, } from '../../transport/mcp/prose.mjs';
-import { closedValue, toolErrorSchema, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
+import { closedValue, toolErrorSchema, withJobFailure, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
 import { array, boolean, integer, nonNegativeInteger, object, objectUnion, positiveInteger, string } from '../../transport/mcp/schema.mjs';
 import { buyerOutcomeGuidance, liveAggregateSchemas, liveBaseProperties, liveInputSchema, liveToolAnnotations, resultPathGuidance, } from './live.mjs';
 const filtersQuerySchema = object({
@@ -63,7 +63,7 @@ export const contract = {
         "Never automatically repeat rate-limited work; retain partial results. Value names are WB's exact spellings; complete:false means only the first values were returned. empty means WB found nothing for the phrase; a failed phrase is not a phrase without filters. " +
         completeContractGuidance,
     inputSchema: liveInputSchema(),
-    outputSchema: withRunningAnswer(withOperationDiagnostic(objectUnion(...liveAggregateSchemas(filtersSuccessSchema), toolErrorSchema))),
+    outputSchema: withRunningAnswer(withOperationDiagnostic(withJobFailure(objectUnion(...liveAggregateSchemas(filtersSuccessSchema), toolErrorSchema)))),
     annotations: liveToolAnnotations,
     workflow: {
         appliesTo: ['browser_job', 'wb_filters_by_query'],

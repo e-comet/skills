@@ -112,7 +112,7 @@ export const ozonPackageCapabilityFailure = (family, status) => {
     if (!isRecord(status) || status.extensionConnected !== true || status[supportField] !== false)
         return undefined;
     const error = new ToolExecutionError(code, `The connected extension does not announce ${capability} and cannot run this ${name}. ` +
-        `Update the e-Comet extension${minVersion ? ` to ${minVersion} or newer` : ''} at ${EXTENSION_UPDATE_URL}, then request a new authorization and retry.`, stage, false);
+        `Update the e-Comet extension${minVersion ? ` to ${minVersion} or newer` : ''} at ${EXTENSION_UPDATE_URL}, then retry with the same valid job_id.`, stage, false);
     ozonPackageCapabilityErrors.add(error);
     return error;
 };
@@ -120,10 +120,6 @@ export const ozonPackageCapabilityFailure = (family, status) => {
 export const isOzonPackageCapabilityFailure = (error) => typeof error === 'object' && error !== null && ozonPackageCapabilityErrors.has(error);
 // Parse boundary: the bridge status, read field by field.
 export const classifyOzonAuthorizationFailure = (error, status, packageFamily) => {
-    // A trigger URL that is not a browser job is the same failed handoff as a missing one.
-    if (error instanceof ToolExecutionError && error.code === 'BROWSER_JOB_HANDOFF_REQUIRED') {
-        return new ToolExecutionError('OZON_AUTHORIZATION_REJECTED', 'The trusted browser-job hook did not provide Ozon authorization.', 'authorization', false, { cause: error });
-    }
     // No broker answered, or the broker refused the authorization frame: nothing reached Ozon. The contract pins only
     // the authorization stage, so the cause and its step ride in details.bridgeCode and the message.
     if (error instanceof ToolExecutionError && isOneOf(BRIDGE_CODES, error.code)) {

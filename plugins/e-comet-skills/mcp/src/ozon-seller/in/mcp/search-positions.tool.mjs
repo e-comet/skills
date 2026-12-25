@@ -1,64 +1,67 @@
 import { invalidArgumentsMessage, validateArguments } from '../../../mcp-protocol/registry/validate.mjs';
 import { textResult } from '../../../mcp-protocol/results/serialize.mjs';
+import { validateAuthorizedJobLimits } from '../../application/job-limits.mjs';
 import { executeOzonSearchPositionsJob, rejectedOzonSearchPositions } from '../../application/search-positions.mjs';
 import { contract } from '../../contract/search-positions.contract.mjs';
 import { isOzonPackageCapabilityFailure } from '../../domain/converters/errors.converter.mjs';
-import { canonicalSearchPositionsRequest } from '../../domain/policies/search-positions.policy.mjs';
 import { releaseAuthorizationInBackground } from './authorize.mjs';
+import { ToolExecutionError } from '../../../shared/coded-error.mjs';
 import { isRecord } from '../../../shared/values.mjs';
+import { isJobId } from '../../../transport/extension/browser-job-reference.mjs';
+import { jobFailureFromError } from '../../../transport/mcp/job-failure.mjs';
 /**
- * ozon_search_positions: the package path without artifact storage, since the table is small enough to return inline.
+ * ozon_search_positions: accepts only job_id, takes the process Ozon slot before authorization,
+ * derives queries/skus/region/platform strictly from the signed grant, and returns early jobFailure before execution.
  */
 export const createSearchPositionsTool = ({ answer, authorize, ozonPackage, withDownloadedUpdate, now, foreignJobs, }) => ({
     needsBridge: true,
-    // Parse boundary: the call's arguments, checked against the contract first.
     run: async (id, args = {}) => {
         const toolName = 'ozon_search_positions';
-        const { queries, skus, region, platform, triggerUrl } = isRecord(args) ? args : {};
-        let request;
-        let result;
-        try {
-            const validation = validateArguments(contract.inputSchema, args);
-            if (!validation.ok)
-                throw new TypeError(invalidArgumentsMessage(toolName, validation));
-            request = canonicalSearchPositionsRequest({ queries, skus, region, platform });
-        }
-        catch (error) {
-            // Domain messages name the broken rule, never the rejected values.
-            result = {
-                ok: false,
-                status: 'failed',
-                jobType: toolName,
-                error: {
-                    code: 'PREFLIGHT_FAILED',
-                    message: error instanceof Error ? error.message : String(error),
-                    stage: 'preflight',
-                    retryable: false,
-                },
-                stopReason: null,
-            };
-            answer(id, textResult(result, !result.ok));
+        const jobId = isRecord(args) ? args.job_id : undefined;
+        const validation = validateArguments(contract.inputSchema, args);
+        if (!validation.ok || !isJobId(jobId)) {
+            await answer(id, textResult(jobFailureFromError(new ToolExecutionError('INVALID_TOOL_ARGUMENTS', invalidArgumentsMessage(toolName, validation), 'arguments', false), { stage: 'arguments', exchangeState: 'not_started' }), true));
             return;
         }
         let authorizationLease;
+        let hold;
+        let authorized = false;
+        let signedRequest;
         try {
-            authorizationLease = await authorize.authorizeOzonPackage('positions', triggerUrl);
+            const acquired = await authorize.authorizeOzonPackage('positions', jobId);
+            authorizationLease = acquired.lease;
+            hold = acquired.hold;
+            authorized = true;
+            const canonical = validateAuthorizedJobLimits(authorizationLease.authorization, foreignJobs);
+            if (canonical?.jobType === 'ozon_search_positions') {
+                signedRequest = canonical.request;
+            }
             const lease = authorizationLease;
-            result = await executeOzonSearchPositionsJob({
+            const result = await executeOzonSearchPositionsJob({
                 authorization: authorizationLease.authorization,
-                request,
                 requestOzonReportPackage: (packageRequest, handlers) => ozonPackage.run(packageRequest, handlers, lease),
                 now,
                 foreignJobs,
             });
+            await answer(id, textResult(result, !result.ok));
         }
-        catch (error) {
-            result = rejectedOzonSearchPositions(request, await withDownloadedUpdate(error, isOzonPackageCapabilityFailure(error)));
+        catch (caught) {
+            const error = await withDownloadedUpdate(caught, isOzonPackageCapabilityFailure(caught));
+            if (!authorized || !signedRequest) {
+                await answer(id, textResult(jobFailureFromError(error, {
+                    stage: 'authorization',
+                    ...(isOzonPackageCapabilityFailure(caught) ? { reason: 'extension_update_required' } : {}),
+                    exchangeState: 'unknown',
+                }), true));
+            }
+            else {
+                const result = rejectedOzonSearchPositions(signedRequest, error);
+                await answer(id, textResult(result, !result.ok));
+            }
         }
         finally {
+            hold?.release();
             releaseAuthorizationInBackground(authorizationLease, 'after Ozon search positions completion');
         }
-        // The call ran (or was refused) with its canonical request.
-        answer(id, textResult(result, !result.ok));
     },
 });

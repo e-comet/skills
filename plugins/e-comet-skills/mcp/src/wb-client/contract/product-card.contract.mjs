@@ -1,5 +1,5 @@
 import { authorizationEndGuidance, authorizationWorkflow, completeContractGuidance, localBridgeFailureGuidance, rejectionAndHandoffGuidance, runningAnswerGuidance, signedDiscovery, } from '../../transport/mcp/prose.mjs';
-import { toolErrorSchema, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
+import { toolErrorSchema, withJobFailure, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
 import { array, boolean, integer, nonNegativeInteger, number, object, objectUnion, positiveInteger, string, } from '../../transport/mcp/schema.mjs';
 import { buyerErrorProperties, buyerOutcomeGuidance, liveAggregateSchemas, liveBaseProperties, liveInputSchema, liveToolAnnotations, priceSchema, resultPathGuidance, } from './live.mjs';
 const warehouseSchema = object({
@@ -78,7 +78,7 @@ export const contract = {
         'Never automatically repeat rate-limited work; retain partial results. product.complete:false means an incomplete card even when product.ok is true; failed requests do not prove the product is missing. ' +
         completeContractGuidance,
     inputSchema: liveInputSchema(),
-    outputSchema: withRunningAnswer(withOperationDiagnostic(objectUnion(...liveAggregateSchemas(productCardSuccessSchema), toolErrorSchema))),
+    outputSchema: withRunningAnswer(withOperationDiagnostic(withJobFailure(objectUnion(...liveAggregateSchemas(productCardSuccessSchema), toolErrorSchema)))),
     annotations: liveToolAnnotations,
     workflow: {
         appliesTo: ['browser_job', 'wb_product_card'],

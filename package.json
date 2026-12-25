@@ -1,6 +1,6 @@
 {
   "name": "dsh-e-comet-skills",
-  "version": "2026.12.4",
+  "version": "2026.12.5",
   "description": "Аналитика своих товаров, настройки рекламы, живые данные Wildberries и отчёты Ozon",
   "icon": "./plugins/e-comet-skills/assets/logo.png",
   "type": "module",
@@ -45,9 +45,9 @@
     "@modelcontextprotocol/sdk": "1.32.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-subprocess": "^0.2.0-rc.2",
-    "@deepseek-ai/dsh-skill-filesystem": "^0.2.0-rc.2",
-    "@deepseek-ai/dsh-typert-protocol": "^0.2.0-rc.2",
-    "@deepseek-ai/dsh-session-log-export": "^0.2.0-rc.2"
+    "@deepseek-ai/dsh-subprocess": "^0.2.0-rc.2 || ^0.3.0-rc.2",
+    "@deepseek-ai/dsh-skill-filesystem": "^0.2.0-rc.2 || ^0.3.0-rc.2",
+    "@deepseek-ai/dsh-typert-protocol": "^0.2.0-rc.2 || ^0.3.0-rc.2",
+    "@deepseek-ai/dsh-session-log-export": "^0.2.0-rc.2 || ^0.3.0-rc.2"
   }
 }

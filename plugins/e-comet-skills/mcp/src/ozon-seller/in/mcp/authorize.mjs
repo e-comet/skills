@@ -2,12 +2,20 @@ import { OZON_LEASE_DEFECT, OZON_PACKAGE_FAMILIES } from '../../domain/constants
 import { classifyOzonAuthorizationFailure, ozonExtensionOutdatedError, ozonPackageCapabilityFailure, } from '../../domain/converters/errors.converter.mjs';
 import { ToolExecutionError } from '../../../shared/coded-error.mjs';
 import { isRecord } from '../../../shared/values.mjs';
+import { JOB_BY_ID_CAPABILITY } from '../../../transport/extension/browser-job-reference.mjs';
+import { EXTENSION_UPDATE_URL } from '../../../transport/extension/wire.mjs';
+const PACKAGE_JOB_TYPES = {
+    promotion: 'ozon_seller_promotion_reports',
+    bestsellers: 'ozon_seller_bestsellers_report',
+    analytics: 'ozon_seller_analytics_report',
+    positions: 'ozon_search_positions',
+};
+const ozonBusyError = () => new ToolExecutionError('OZON_ADMISSION_CAPACITY_EXHAUSTED', 'Another Ozon operation is already active. Wait for it to finish before retrying this job_id.', 'local', false);
 // Scope revocation occurs before the release route's acknowledgement can suspend, so callers can safely
 // deliver a terminal result without letting an extension round trip delay it.
 export const releaseAuthorizationInBackground = (lease, context) => {
     if (!lease)
         return;
-    // Parse boundary: whatever the release threw or rejected with.
     const reportFailure = (releaseError) => {
         let message;
         try {
@@ -26,13 +34,10 @@ export const releaseAuthorizationInBackground = (lease, context) => {
     }
 };
 /**
- * What the Ozon tools share before their job: the bridge status as it is now, the promotion report's outdated-extension
- * refusal, and a package's authorization with its capability refusals around the broker wait.
+ * Shared pre-authorization coordination for all 5 Ozon tools:
+ * storage preflight -> capability check -> synchronous Ozon slot acquire -> authorize(reference) -> hold.bind(scopeId).
  */
-// Parse boundary: the bridge status, read field by field.
-export const createAuthorize = ({ authorization, getBridgeStatus }) => {
-    // Диагноз строится только по статусу, который явно сообщил про возможность. Статус без этого
-    // поля (нет расширения, старый соседний процесс, тестовая заглушка) оставляет прежнее поведение.
+export const createAuthorize = ({ authorization, getBridgeStatus, slot, }) => {
     const currentOzonStatus = () => {
         try {
             return getBridgeStatus();
@@ -41,40 +46,56 @@ export const createAuthorize = ({ authorization, getBridgeStatus }) => {
             return undefined;
         }
     };
+    const jobByIdMissing = (status) => {
+        if (!isRecord(status) || status.extensionConnected !== true || status.jobByIdSupported !== false)
+            return undefined;
+        return new ToolExecutionError('EXTENSION_UPDATE_REQUIRED', `The connected e-Comet extension does not announce ${JOB_BY_ID_CAPABILITY}. Update the e-Comet extension at ${EXTENSION_UPDATE_URL} and retry with the same valid job_id.`, 'extension', false);
+    };
     const ozonExtensionOutdated = (status) => {
         if (!isRecord(status) || status.extensionConnected !== true || status.ozonSellerPromotionReportSupported !== false)
             return undefined;
         return ozonExtensionOutdatedError(status.extensionVersion);
     };
-    // Every Ozon package family refuses an unannounced capability before and after readiness, so an older
-    // extension never spends the one-use signed authorization; the caller's own preflight runs in between.
-    const authorizeOzonPackage = async (family, triggerUrl, beforeWait = () => undefined) => {
-        if (typeof triggerUrl !== 'string' || !triggerUrl) {
-            throw new ToolExecutionError('OZON_AUTHORIZATION_REJECTED', 'The trusted browser-job hook did not provide Ozon authorization.', 'authorization', false);
-        }
-        const unavailableBeforeWait = ozonPackageCapabilityFailure(family, currentOzonStatus());
+    const acquireHold = () => {
+        const hold = slot.tryAcquire();
+        if (!hold)
+            throw ozonBusyError();
+        return hold;
+    };
+    const authorizeWithHold = async (reference, checkCapability, beforeWait = () => undefined, family) => {
         beforeWait();
-        if (unavailableBeforeWait)
-            throw unavailableBeforeWait;
+        const initialStatus = currentOzonStatus();
+        const initialMissing = jobByIdMissing(initialStatus) ?? checkCapability(initialStatus);
+        if (initialMissing)
+            throw initialMissing;
         const unavailable = await authorization.connect();
         if (unavailable)
-            throw classifyOzonAuthorizationFailure(unavailable, currentOzonStatus(), family);
-        const unavailableAfterWait = ozonPackageCapabilityFailure(family, currentOzonStatus());
-        if (unavailableAfterWait)
-            throw unavailableAfterWait;
+            throw unavailable;
+        const readyStatus = currentOzonStatus();
+        const readyMissing = jobByIdMissing(readyStatus) ?? checkCapability(readyStatus);
+        if (readyMissing)
+            throw readyMissing;
+        const hold = acquireHold();
         let lease;
         try {
-            lease = await authorization.authorize(triggerUrl);
+            lease = await authorization.authorize(reference);
+            if (!lease || typeof lease.scopeId !== 'string') {
+                releaseAuthorizationInBackground(lease, `after an invalid ${reference.expectedJobType} authorization`);
+                const label = family ? OZON_PACKAGE_FAMILIES[family].name : 'Ozon promotion';
+                throw new ToolExecutionError('BROWSER_JOB_LEASE_INVALID', `The extension returned an invalid ${label} authorization. ${OZON_LEASE_DEFECT}`, 'local', false);
+            }
+            hold.bind(lease.scopeId);
+            return { lease, hold };
         }
         catch (error) {
+            releaseAuthorizationInBackground(lease, `after failed ${reference.expectedJobType} authorization`);
+            hold.release();
+            if (error instanceof ToolExecutionError)
+                throw error;
             throw classifyOzonAuthorizationFailure(error, currentOzonStatus(), family);
         }
-        // A lease bound to no scope cannot run the operation: that is our defect.
-        if (!lease || typeof lease.scopeId !== 'string') {
-            releaseAuthorizationInBackground(lease, `after an invalid ${OZON_PACKAGE_FAMILIES[family].name} authorization`);
-            throw new ToolExecutionError('OZON_AUTHORIZATION_REJECTED', `The extension returned an invalid ${OZON_PACKAGE_FAMILIES[family].name} authorization. ${OZON_LEASE_DEFECT}`, 'authorization', false);
-        }
-        return lease;
     };
-    return { currentOzonStatus, ozonExtensionOutdated, authorizeOzonPackage };
+    const authorizeOzonPromotion = (jobId, beforeWait = () => undefined) => authorizeWithHold({ jobId, expectedJobType: 'ozon_seller_promotion_report' }, ozonExtensionOutdated, beforeWait);
+    const authorizeOzonPackage = (family, jobId, beforeWait = () => undefined) => authorizeWithHold({ jobId, expectedJobType: PACKAGE_JOB_TYPES[family] }, (status) => ozonPackageCapabilityFailure(family, status), beforeWait, family);
+    return { currentOzonStatus, ozonExtensionOutdated, authorizeOzonPromotion, authorizeOzonPackage };
 };

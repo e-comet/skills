@@ -31,6 +31,7 @@ import { createMcpMessageHandler } from './mcp-protocol/registry/dispatcher.mjs'
 import { attachStdioTransport } from './mcp-protocol/stdio.mjs';
 import { CLIENT_PROTOCOL_VERSION, EXTENSION_PROTOCOL_VERSION } from './native-framing.mjs';
 import { createOzonPackage } from './ozon-seller/out/extension/package.mjs';
+import { createOzonSlot } from './ozon-seller/out/extension/operation-slot.mjs';
 import { createOzonPromotionRoute } from './ozon-seller/out/extension/promotion-route.mjs';
 import { createOzonPromotion } from './ozon-seller/out/extension/promotion.mjs';
 import { ToolExecutionError } from './shared/coded-error.mjs';
@@ -44,7 +45,8 @@ import { maintainFeedbackArtifacts } from './support/feedback/out/artifacts/stor
 import { BRIDGE_IDENTIFIER } from './transport/diagnostics/bridge-codes.mjs';
 import { hostRestartFacts, isHostRuntimeVersion } from './transport/diagnostics/facts.mjs';
 import { collectStaticFacts, diagnosticCheck } from './transport/diagnostics/vocabulary.mjs';
-import { localMessage, MESSAGE_TYPES } from './transport/extension/wire.mjs';
+import { JOB_BY_ID_CAPABILITY } from './transport/extension/browser-job-reference.mjs';
+import { localMessage, MESSAGE_TYPES, REQUIRED_JOB_CAPABILITIES } from './transport/extension/wire.mjs';
 import { safeFeedbackProperty, useModuleNames } from './transport/failures/evidence.mjs';
 import { createWbFetch } from './wb-client/out/extension/wb-fetch.mjs';
 import { createSellerOperations } from './wb-seller/out/extension/operations.mjs';
@@ -96,13 +98,47 @@ const requestBroker = new RequestBroker({
     routeWbFetch: ({ requestId, url, timeout, authorizationId }) => sendExtension(localMessage(requestId, MESSAGE_TYPES.wbFetch, { url, timeout, authorizationId })),
     routeSellerOperation: ({ requestId, sellerOperation, timeout, authorizationId }) => sendExtension(localMessage(requestId, MESSAGE_TYPES.wbFetch, { authorizationId, sellerOperation, timeout })),
     routeDiagnosticSnapshot: createDiagnosticSnapshotRoute({ connections, sendExtension }),
-    routeAuthorization: ({ requestId, token }) => {
-        if (connections.extensionReady && !connections.extensionBrowserJobReady) {
-            throw new ToolExecutionError('EXTENSION_UPDATE_REQUIRED', 'The e-Comet Chrome extension must be updated to support signed browser jobs.', 'extension', false);
+    routeAuthorization: ({ requestId, reference }) => {
+        if (connections.extensionReady) {
+            const required = REQUIRED_JOB_CAPABILITIES[reference.expectedJobType];
+            const hasCapability = (cap) => {
+                if (connections.extensionCapabilities.length > 0) {
+                    return connections.extensionCapabilities.includes(cap);
+                }
+                if (cap === 'browser_job')
+                    return connections.extensionBrowserJobReady;
+                if (cap === JOB_BY_ID_CAPABILITY)
+                    return connections.extensionJobByIdReady;
+                if (cap === 'wb_fetch')
+                    return connections.extensionWbFetchReady;
+                if (cap === 'wb_filters_by_query@1')
+                    return connections.extensionWbFiltersByQueryReady;
+                if (cap === 'seller_reviews')
+                    return connections.extensionSellerReviewsReady;
+                if (cap === 'wb_seller_list_orgs@1')
+                    return connections.extensionSellerListOrgsReady;
+                if (cap === 'wb_seller_card_comparison@1')
+                    return connections.extensionSellerCardComparisonReady;
+                if (cap === 'ozon_seller_promotion_report@1')
+                    return connections.extensionOzonPromotionReady;
+                if (cap === 'ozon_seller_promotion_reports@1')
+                    return connections.extensionOzonPromotionPackageReady;
+                if (cap === 'ozon_seller_analytics_report@1')
+                    return connections.extensionOzonAnalyticsReady;
+                if (cap === 'ozon_seller_bestsellers_report@1')
+                    return connections.extensionOzonBestsellersReady;
+                if (cap === 'ozon_search_positions@1')
+                    return connections.extensionOzonSearchPositionsReady;
+                return false;
+            };
+            const missing = required.find((cap) => !hasCapability(cap));
+            if (missing !== undefined) {
+                throw new ToolExecutionError('EXTENSION_UPDATE_REQUIRED', `The e-Comet Chrome extension must be updated to support ${missing}.`, 'extension', false);
+            }
         }
         // A grant belongs to the session it was made in; a later session must not carry its work or its release.
         const session = connections.extensionSession;
-        sendExtension(localMessage(requestId, MESSAGE_TYPES.browserJobAuthorize, { token }));
+        sendExtension(localMessage(requestId, MESSAGE_TYPES.browserJobAuthorize, reference));
         return {
             isActive: () => connections.extensionSession === session,
             release: (authorizationId) => requestBroker.requestAuthorizationRelease(authorizationId, ({ requestId: releaseRequestId }) => {
@@ -114,11 +150,22 @@ const requestBroker = new RequestBroker({
         };
     },
 });
-// The Ozon promotion and package state machines share the one Ozon reservation and the Ozon route.
+// The Ozon promotion and package state machines share the one Ozon reservation, slot and route.
 const ozonRoute = createOzonPromotionRoute({ connections, sendExtension });
 const ozonReservation = { current: null };
-const ozonPromotion = createOzonPromotion({ correlation: requestBroker.correlation, route: ozonRoute, reservation: ozonReservation });
-const ozonPackage = createOzonPackage({ correlation: requestBroker.correlation, route: ozonRoute, reservation: ozonReservation });
+const ozonSlot = createOzonSlot(ozonReservation);
+const ozonPromotion = createOzonPromotion({
+    correlation: requestBroker.correlation,
+    route: ozonRoute,
+    reservation: ozonReservation,
+    slot: ozonSlot,
+});
+const ozonPackage = createOzonPackage({
+    correlation: requestBroker.correlation,
+    route: ozonRoute,
+    reservation: ozonReservation,
+    slot: ozonSlot,
+});
 const extensionProtocol = createExtensionProtocol({ connections, requestBroker, log });
 const runtime = createBridgeClientRuntime({
     brokerClient: createBrokerClient({
@@ -162,7 +209,7 @@ const runtime = createBridgeClientRuntime({
     comspec: () => readComspecState({ platform: process.platform, env: process.env }),
     transportEvents,
 });
-const requestBrowserJobAuthorization = (...args) => requestBroker.requestAuthorization(...args);
+const requestBrowserJobAuthorization = (reference, timeout) => requestBroker.requestAuthorization(reference, timeout);
 const shutdownController = new AbortController();
 // Only the native DeepSeek adapter sets this: the Harness runtime version it resolved its own peers against.
 // Anything outside the version grammar is dropped here rather than carried into a report. A foreign parent environment
@@ -174,7 +221,7 @@ const hostRuntimeVersion = isHostRuntimeVersion(process.env.ECOMET_HOST_RUNTIME_
 const hostRestarts = hostRestartFacts(process.env);
 const osRelease = release();
 // Diagnosis uses the broker's business deadline; feedback preparation passes its own shorter one.
-const requestExtensionDiagnosticSnapshot = (timeoutMs) => requestBroker.requestDiagnosticSnapshot(timeoutMs);
+const requestExtensionDiagnosticSnapshot = (timeoutMs, recoverProfile = false) => requestBroker.requestDiagnosticSnapshot(timeoutMs, recoverProfile);
 // The session facts the dispatcher passes: the client's sanitized initialize metadata.
 const getBridgeStatus = (metadata = {}) => {
     const { clientInfo, protocolVersion, clientObservedAt } = metadata;
@@ -271,6 +318,7 @@ const handleMcpMessage = createMcpMessageHandler({
             requestBrowserJobAuthorization,
             ozonPromotion,
             ozonPackage,
+            ozonSlot,
             reportOutputDirectory,
         }),
     ],

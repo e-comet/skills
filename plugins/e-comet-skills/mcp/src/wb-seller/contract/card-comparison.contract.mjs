@@ -1,6 +1,6 @@
 import { COMPARISON_CREATE_OUTCOMES, COMPARISON_FAILURE_REASONS, COMPARISON_FILE_STATUSES, COMPARISON_LOCAL_MINUTE_PATTERN, COMPARISON_PERIODS, COMPARISON_STAGES, COMPARISON_STREAM_DEADLINE, } from '../../transport/extension/wire.mjs';
-import { completeContractGuidance, coworkCopyStep, rejectionAndHandoffGuidance, sellerCabinetRecoveryGuidance, } from '../../transport/mcp/prose.mjs';
-import { failureDetailsSchema, fileDeliverySchema, toolErrorSchema, triggerUrlProperty, withOperationDiagnostic, withRunningAnswer, } from '../../transport/mcp/results.mjs';
+import { completeContractGuidance, rejectionAndHandoffGuidance, sellerCabinetRecoveryGuidance } from '../../transport/mcp/prose.mjs';
+import { failureDetailsSchema, fileDeliverySchema, jobIdProperty, toolErrorSchema, withJobFailure, withOperationDiagnostic, withRunningAnswer, } from '../../transport/mcp/results.mjs';
 import { array, boolean, nonNegativeInteger, object, objectUnion, positiveInteger, string } from '../../transport/mcp/schema.mjs';
 const organization = object({ id: string, name: string }, ['id']);
 const selectedOrganization = objectUnion(organization, object({ name: string }, ['name']));
@@ -91,9 +91,7 @@ const workflow = 'Compare the requested cards and return one original XLSX from 
     'Exact dates must be real calendar dates in order and span 1–90 days inclusive, within the last 90 calendar days through today in the seller’s browser. Preserve the dates the seller requested. ' +
     'Today, week and quarter span 1, 7 and 90 local days. WB calendar month starts at the day obtained by going back one calendar month; the older month button spans 30 days. The seller browser determines today. Set sizeDetails:true for size breakdown in Excel; the default is false. ' +
     'allowNewComparison defaults to false and only governs comparison creation. Use true if the seller asked to compare these cards, rather than only retrieve a ready comparison. The grant permits at most one new comparison. Subscription purchases and upgrades are outside the workflow. ' +
-    'Wait for each browser_job; call this tool in a later step. Native Codex and Claude Code hooks and the DeepSeek adapter inject authorization. Omit triggerUrl and trigger_url. ' +
-    coworkCopyStep +
-    'Never decode, edit, print or expose it. ' +
+    'Wait for each browser_job; call this tool in a later step with its job_id. Do not send a URL, JWT or stockpile job_ids. ' +
     'For a missing tool, repeat host tool search up to three times. Do not infer an authorization failure from client status. A connected EXTENSION_UPDATE_REQUIRED means the extension lacks comparison support; relay its update step. A BRIDGE_* code identifies the local connection problem; follow its message. ' +
     sellerCabinetRecoveryGuidance +
     'For ENTITY_SELECTION_REQUIRED with details.reason="multiple_seller_documents", ask the seller to leave one Wildberries Seller tab in the connected profile and wait until it loads. ' +
@@ -115,15 +113,14 @@ export const contract = {
     name: 'wb_seller_card_comparison',
     description: 'Compare 2-5 WB cards in the active company. Exports order fresh Excel even from history. If seller forbids it, explain and stop before signing. ' +
         'Unless this task has its complete contract, await describe_e_comet_tool({name:"wb_seller_card_comparison"}). ' +
-        'Then await one browser_job with seller_card_comparison and call this tool once. ' +
-        'Omit triggerUrl/trigger_url. Native handoff injects it. ' +
-        'Only mcp__remote-devices__: trigger_url unchanged as triggerUrl. Keep secret. ' +
+        'Then await one browser_job with seller_card_comparison and call this tool once with its job_id. ' +
+        'Do not pass a URL, JWT or stockpile job_ids. ' +
         'New comparisons need consent. No auto-repeat. ' +
         'Return the original XLSX for the full ordered set and recover any existing workbook. ' +
         'Specify org only for an explicit company choice. For company lists use wb_seller_list_orgs. ' +
         completeContractGuidance,
-    inputSchema: object({ triggerUrl: triggerUrlProperty }),
-    outputSchema: withRunningAnswer(withOperationDiagnostic(objectUnion(exportResult, stageFailure, preparationFailure))),
+    inputSchema: object({ job_id: jobIdProperty }, ['job_id']),
+    outputSchema: withRunningAnswer(withOperationDiagnostic(withJobFailure(objectUnion(exportResult, stageFailure, preparationFailure)))),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     workflow: { appliesTo: ['browser_job', 'wb_seller_card_comparison'], text: workflow.trimEnd() },
 };

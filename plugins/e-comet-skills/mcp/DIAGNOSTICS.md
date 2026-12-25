@@ -2,22 +2,35 @@
 
 `local_bridge_status` is a passive snapshot. It does not connect to a broker, repair the browser-host registration, wait, probe storage, open a browser tab, obtain authorization, or make a marketplace request. `ok=true` means only that the status response was produced.
 
-e_comet_diagnose with runtime scope, safe-probes mode, and the extension-snapshot probe uses the negotiated diagnostic_snapshot_v1 route. Its facts contain protocol version, observation time, extension version, capabilities, activation state, storage-read state, and the WB, WB Seller, and Ozon port-registration states. Activation is present, absent, or unknown; storage is passed, failed, or unknown; each port is true, false, or unknown. A port value proves registration rather than operational readiness. The probe performs one activation-storage read and observes the extension's in-memory port registry. It does not open, reload, ping, switch, dispatch, cancel, authorize, or call a marketplace. An older extension reports unsupported.
+e_comet_diagnose with runtime scope, safe-probes mode, and the extension-snapshot probe uses the negotiated diagnostic_snapshot_v1 route. Its facts contain protocol version, observation time, extension version, capabilities, activation state, storage-read state, and the WB, WB Seller, and Ozon port-registration states. Activation is present, absent, or unknown; storage is passed, failed, or unknown; each port is true, false, or unknown. A port value proves registration rather than operational readiness. The probe checks local activation and observes registered ports. With diagnostic_snapshot_profile_recovery_v1 an explicit runtime probe can also renew an existing e-Comet session to fetch and cache a missing profile. Automatic snapshots for update hints and feedback stay passive. It does not open, reload, ping, switch, dispatch, cancel, authorize, or call a marketplace. An older extension reports unsupported.
 
-Negotiated browser-job refusals may include a versioned, closed browser-job rejection record in public error details. The optional diagnostic is present only for the invalid-job reason. This record never contains tokens, claims, user identifiers, paths, or arbitrary error text. Its absence preserves the legacy refusal and does not imply an unknown reason.
+Negotiated browser-job refusals may include a versioned, closed browser-job rejection record in public error details, including `exchangeState` (`not_started`, `not_received`, `received`, or `unknown`), optional `httpStatus`, `retryAfterSeconds`, and `diagnostic` (for `invalid_job` or `storage_unavailable`). This record never contains tokens, claims, user identifiers, paths, or arbitrary error text. Early authorization failures surface as `{ok:false, code, stage, reason, exchangeState, nextAction, retryable, message}` (`nextAction` is one of `correct_arguments`, `update_extension`, `check_bridge`, `wait_for_ozon`, `check_sign_in`, `recover_profile`, `match_user`, `ask_before_new_job`, `wait_for_service`, `check_storage`, `check_existing_run`, `report_problem`, `stop`). Its absence preserves the legacy refusal and does not imply an unknown reason.
 
-| `reason` in `browserJobRejection` | Owner | Supported action |
+| `reason` in `browserJobRejection` / early failure | Owner | Supported action |
 | --- | --- | --- |
-| `ecomet_not_authenticated` | user | Activate the extension with the API key from the e-Comet account (https://app.e-comet.io/account) in the browser where it is connected. Ozon tools already translate this into "the e-Comet extension is not signed in"; WB tools deliver the raw extension message plus this typed reason. |
-| `subject_mismatch` (delivered with code `BROWSER_JOB_ACCOUNT_MISMATCH`) | user | The extension is activated with a different e-Comet account than the one that authorized the job through the remote connector. Activate the extension with the API key of the same e-Comet account as the connector (https://app.e-comet.io/account), or connect the remote connector with the account the extension uses; then one fresh authorization on the user's decision. Ozon tools already translate this into "signed in to a different e-Comet account"; WB tools deliver the raw extension message plus this typed reason. |
-| `activation_storage_unavailable` | browser or our defect | No user action; offer a report. |
-| `expired`, `token_reuse` | authorization flow | Obtain a new one-use authorization; never reuse the old one. |
-| `invalid_job` (optional `diagnostic`) | our defect (agent input or contract) | Report; when present, `diagnostic` names the offending field. |
+| `invalid_job_reference` (`INVALID_TOOL_ARGUMENTS`, `stage:"arguments"`, `not_started`) | agent input | Fix arguments to pass only the `job_id` from `browser_job` (no URL, JWT, `triggerUrl`, `trigger_url`, or Ozon descriptor fields). |
+| `reason:"extension_update_required"` (`code:"EXTENSION_UPDATE_REQUIRED"`, `stage:"extension"`, `exchangeState:"not_started"`) | user | Update the e-Comet extension (or restart the browser if an update is already downloaded), then retry with the same valid `job_id`. |
+| `reason:"bridge_unavailable"` (`BRIDGE_*` / `code:"EXTENSION_DISCONNECTED"`, `exchangeState:"not_started"` or `exchangeState:"unknown"`) | per `owner` | Follow the `BRIDGE_*` cause action below; on `exchangeState:"unknown"` check the existing run first. |
+| `ozon_busy` (`not_started`) | user / active run | Wait for the active Ozon operation to finish, then retry the same valid `job_id` on the user's decision. |
+| `ecomet_not_authenticated` (`not_started`) | user | Open the extension in the connected browser. If it offers «Войти», choose the e-Comet account connected to your AI agent. For a key-only form check for an extension update. If already signed in, run diagnostics. After signing in, retry the same valid `job_id` on the user's decision. |
+| `authentication_required` (HTTP 401, `not_received`) | user | Check sign-in via the e-Comet icon in Chrome and choose «Войти» if needed; after sign-in, retry the same valid `job_id` on the user's decision. |
+| `user_mismatch` (HTTP 403, `not_received`) | user | Show `title` and `detail` unchanged and tell the user to open the e-Comet icon in Chrome to check which user is signed in, without requesting or sharing account identifiers in chat. |
+| `subject_mismatch` (code `BROWSER_JOB_ACCOUNT_MISMATCH`, `received`) | user | Ask which account is the right one. To change the extension, choose «Выйти» if it shows another account, then «Войти» with the e-Comet account connected to your AI agent; for a key-only form check for an extension update. If the extension has the right account, connect the agent to it instead. Ask before requesting another job. |
+| `job_not_found` (HTTP 404, `not_received`) | user / expired job | Show `title` and `detail` unchanged. Do not repeat GET. Ask the user before calling `browser_job` again (`retryDisposition:"requires_new_authorization"`). |
+| `rate_limited` (HTTP 429, `not_received`), `service_unavailable` (HTTP 502/503/504, `not_received`), `network` (`not_received`), `capacity` (`not_started`) | service / transient | Internal single GET retry (when allowed by `Retry-After` / 503 / transient network) already ran or was skipped. Wait briefly before retrying the same valid `job_id` on the user's decision. |
+| `activation_profile_unavailable` (`not_started`) | user, then e-Comet | The extension could not verify the account profile or its owner: an outage, a refused session or closed access. Run one runtime `extension_snapshot`, which can restore the profile. If activation is then `present`, retry on the user's decision. Otherwise the user opens the extension and follows what it shows: «Войти заново» or «Войти», «Повторить», or support when access is closed. Offer a report if it shows a working account or the step did not help. No automatic retry. |
+| `activation_storage_unavailable`, `account_unavailable` | browser or our defect | Check extension state or offer a report. |
+| `session_changed` (`retryable:false`) | user / session | The active e-Comet session changed during authorization. Check sign-in via the e-Comet icon in Chrome; never repeat automatically. |
+| `cancelled` (`retryable:false`) | caller | Authorization was cancelled; stop without retrying automatically. |
+| `reason:"deadline"` (`exchangeState:"unknown"` or `exchangeState:"not_started"`) | e-Comet / timeout | Authorization timed out before confirmation; check the existing run before retrying. |
+| `expired` (`received`), `token_reuse` (`received`) | authorization flow | `expired`: ask the user before requesting a new job. `token_reuse`: already registered in this browser profile; check the existing run and never reuse the old authorization. |
+| `job_id_mismatch` (`received`), `job_type_mismatch` (`received`) | our defect / tool selection | `job_id_mismatch`: report; `job_type_mismatch`: confirm the selected local tool matches `browser_job` (`correct_arguments`). |
+| `invalid_response`, `invalid_job` (optional `diagnostic` / `rule`) | our defect (agent input or contract) | Report; when present, `diagnostic` or `rule` names the offending field. |
 | `public_key_not_configured`, `invalid_signature`, `issuer_mismatch`, `audience_mismatch`, `invalid_format`, `invalid_algorithm` | our infrastructure | Report; do not ask the user to change anything. |
-| `user_not_available` | e-Comet session inside the extension | Check activation with the API key; report if it repeats. |
-| `device_clock_ahead`, `device_clock_behind` (with integer `skewMinutes`) | user | This computer's clock differs from e-Comet's by more than a minute; the message names the skew. The user syncs the system clock, then one fresh authorization on the user's decision. |
-| `storage_unavailable` | user, then e-Comet | The browser could not read or write the extension storage. The user restarts the browser, then one fresh authorization; if it repeats, offer a report. |
-| `unknown` | — | Report. |
+| `user_not_available` | e-Comet session inside the extension | Check the signed-in account in the extension and choose «Войти» if it asks, then retry on the user's decision. Report if it repeats. |
+| `device_clock_ahead`, `device_clock_behind` (with integer `skewMinutes`) | user | This computer's clock differs from e-Comet's by more than a minute; the message names the skew. The user syncs the system clock, then retries on the user's decision. |
+| `storage_unavailable` (`not_started` or `received`) | user, then e-Comet | When `stage:"storage"` (`not_started`), check configured local storage. When `received` (replay cache), do not clear history; restart the browser and offer a report if it repeats. |
+| `unknown` | — | Check the existing run when `exchangeState:"unknown"`; otherwise offer a report. |
 
 `errorDetails.code:"WB_NOT_AUTHENTICATED"` on a buyer product unit (`products[].units[].errorDetails`)
 is produced by the extension page script when the Wildberries page carries no session token for a request that
@@ -25,9 +38,9 @@ requires one. It is the only code that supports a "not signed in to wildberries.
 sign in in the browser and profile that made the request. A timeout, `WB_FETCH_FAILED` or an expired session token
 does not produce this code.
 
-## Missing authorization handoff
+## Early authorization failures (`job_id`)
 
-A signed local tool answers `code:"BROWSER_JOB_HANDOFF_REQUIRED"` (`stage:"handoff"`, `retryable:false`) when it was called without `triggerUrl` (the message names Codex hooks awaiting approval as the usual Codex cause), or with one that is not a browser job (the message then says the trigger URL is not usable, or too large); the Ozon tools answer `OZON_AUTHORIZATION_REJECTED` with the message "The trusted browser-job hook did not provide Ozon authorization." for the same condition. Outside Cowork, model-authored arguments must omit `triggerUrl`, so this means the host `PreToolUse` hook did not run or did not rewrite the input: the plugin hooks are not trusted, are disabled, changed after a plugin update, or the host does not run plugin hooks in this task. It is not a marketplace, extension or e-Comet account failure, and `browser_job` was already called once. Do not call `browser_job` or the local tool again until the hook condition is resolved: each repeat spends one signed authorization and fails the same way. On an observed Codex host, run installation `hook_permissions` (`safe_probes`) and follow its `disabled`, `review_required` and `not_checked` guidance below; the user action is to enable and trust all e-Comet hooks at once in Settings → Plugins → Personal → e-Comet MCP Tools → Hooks, since Codex asks again after every plugin update. On Claude Code, `/hooks` lists the configured hooks. On Cowork, where the local tools are named `mcp__remote-devices__...`, the host refuses a device call whose arguments a hook changed, so the model passes `triggerUrl` itself there and this code means the call lacked it: pass `trigger_url` from the same `browser_job` result, unchanged, as `triggerUrl` and call the local tool once more, without a new `browser_job`. The receipt is `outcome:"failed"`, `retryDisposition:"unknown"`. A hook that refuses the call itself answers with a `HANDOFF_*` denial instead; see Hook denials below.
+Signed WB and Ozon tools pass `job_id` directly from `browser_job` (no `triggerUrl` / `trigger_url` and no browser-job hooks). Ozon tools take only `job_id`; WB tools also accept their documented local projection arguments. Before the extension exchanges `job_id` for the signed JWT via `GET /browser-jobs/{job_id}`, failures return the flat early-failure object `{ok:false, code, stage, reason, exchangeState, nextAction, retryable, message}` with optional `httpStatus`, `retryAfterSeconds`, `diagnostic`, `skewMinutes`, `rule`, and `releaseError`. `stage` is one of `arguments`, `extension`, `authorization`, `local`, or `storage`. `exchangeState` reports only the current attempt: `not_started` (no GET sent), `not_received` (extension confirmed no JWT was obtained before `jti` registration), `received` (JWT obtained, whether or not `jti` was registered), or `unknown`. `retryable:true` applies only to repeating the same valid `job_id` after fixing the cause (`not_started` or `not_received`) and never authorizes calling `browser_job` automatically; `job_not_found` sets `retryable:false` and `operationDiagnostic.retryDisposition:"requires_new_authorization"` so the agent asks the user first. When the extension returns recognized Problem `title` and `detail`, `message` carries both verbatim separated by a newline. Remaining plugin hooks handle only update checks and feedback handoff.
 
 ## Seller cabinet codes
 
@@ -48,7 +61,7 @@ without changing the outcome. `header_too_long` (the sign-in data exceeds the ex
 | Field | Producer and exact meaning | Inference boundary / next discriminating check |
 | --- | --- | --- |
 | `ok` | MCP dispatcher; response construction succeeded | It is not product health. Inspect the typed checks and the selected operation. |
-| `extensionConnected`, `browserJobSupported` | Whether this process holds an extension session through a broker, and whether that extension announced signed browser jobs | They do not prove login, hook execution, or a particular operation. Call the selected typed tool. |
+| `extensionConnected`, `browserJobSupported`, `jobByIdSupported` | Whether this process holds an extension session through a broker, whether that extension announced signed browser jobs, and whether it announced `browser_job_by_id@1` | They do not prove login or a particular operation. Call the selected typed tool. |
 | `state` | Ordered compatibility summary: `initializing` (the first broker connect attempt is in flight), `waiting_for_extension`, `extension_connected_no_wb_tab`, `extension_context_unknown`, `ready`, or `extension_update_required` | It is neither a complete fault list nor permission to run/retry a business operation. |
 | `bridgeVersion`, `extensionProtocolVersion`, `instanceId` | Local build metadata and the identifier of this process | These fields do not prove that a route works. |
 | `extension.state`, `extension.route`, `extension.version`, `extension.lastConnectedAt`, `extension.lastDisconnectedAt` | Derived effective extension observation; states are `never_connected`, `connected`, `disconnected`; route is `direct` while this process holds a broker session, otherwise `none` | Retained version/time after disconnect is valid. A version is not an integrity or end-to-end check. |
@@ -172,7 +185,7 @@ path still identifies the created file; a collision or replacement is preserved.
 `identify` is failed, the acquired handle is still closed, and `remove` is `not_checked` with reason
 `identity_unavailable`; the unverified path is preserved. Existing result, workbook, and feedback retention passes do
 not own the diagnostic filename grammar, so they do not promise to remove that rare tiny residual file. The runtime
-`extension_snapshot` probe requests one capability-negotiated, read-only extension snapshot. It returns `unsupported`
+`extension_snapshot` probe requests one negotiated snapshot. Only the explicit probe on a supporting build requests profile recovery. It returns `unsupported`
 without sending a diagnostic frame when the connected extension did not advertise the route.
 It makes no marketplace request. `unsupported` says nothing about installation or activation, and it does not
 support prescribing an extension update. The next discriminating check is the installation `extension_install` probe; activation stays
@@ -197,7 +210,7 @@ not that a hook ran in the current task. Successful `facts.hooks[]` contains onl
 state, and trust status; commands, paths, hashes, raw warnings and errors, and unrelated hooks are not returned.
 `installationMatch` and `currentApplicationMatch` remain `not_verified`: reading local configuration does not identify
 the installed package copy or the application that owns the current task.
-`status:"ready"` requires the five e-Comet handlers to be present exactly once, enabled, and trusted or managed.
+`status:"ready"` requires the three e-Comet handlers (update check and the two feedback handlers) to be present exactly once, enabled, and trusted or managed.
 `disabled` and `review_required` are separate failures; missing, partial, duplicate, and unknown inventories do not
 pass. If the inspector cannot return a snapshot, the check is `not_checked` and inventory fields are omitted.
 When the device stops waiting on its own inspector instead, the check is `unknown` with cause `unavailable` and source
@@ -336,7 +349,7 @@ repeating an uncertain create or upload.
 
 The extension fact shape is
 `extension_snapshot.facts.{protocolVersion,observedAt,extensionVersion,capabilities[],activationIdentity.state,storageRead.state,ports.wb,ports.wbSeller,ports.ozon}`.
-The nested time is the extension observation time. Activation is `present`, `absent`, or `unknown`; storage is
+With storage passed and activation unknown the account could not be verified. Do not infer sign-out. The nested time is the extension observation time. Activation is `present`, `absent`, or `unknown`; storage is
 `passed`, `failed`, or `unknown`; every port is `true`, `false`, or `unknown`. Capabilities are extension-reported.
 Ports describe in-memory registration rather than login or operation readiness. An extension that announces
 `diagnostic_snapshot_v2` is asked for version 2, whose facts add `tabs.{wb,wbSeller,ozon}.{ready,lastPingAgeMs?}` (a port of
@@ -348,10 +361,11 @@ Runtime diagnosis also returns `host_hook_context` with `state:"not_checked"`, `
 that a host delivered to its model. A configured hook can separately deliver one
 `{type:"e_comet_hook_diagnostic",schemaVersion:1,event,toolFamily,handler,stage,outcome,observedAt,executionPlane,cause?,systemCode?,handlerVersion?}`
 record in `hookSpecificOutput.additionalContext`. Closed values are: event `PreToolUse`, `PostToolUse`, or
-`PostToolUseFailure`; toolFamily `browser_job`, `feedback_prepare`, `feedback_authorization`, or `feedback_submit`;
-handler `browser_job_handoff` or `feedback_handoff`; stage `handoff_staged`, `input_rewritten`,
+`PostToolUseFailure`; toolFamily `feedback_prepare`, `feedback_authorization`, or `feedback_submit`;
+handler `feedback_handoff`; stage `handoff_staged`, `input_rewritten`,
 `call_denied`, or `result_observed`; outcome `succeeded`, `denied`, `failed`, or `uncertain`; and
-executionPlane `native`, `cloud`, or `unknown`. Optional causes are `invalid_event`, `invalid_input`, `invalid_state`,
+executionPlane `native`, `cloud`, or `unknown`. (Legacy archived feedback reports may still decode historical
+`browser_job` / `browser_job_handoff` entries.) Optional causes are `invalid_event`, `invalid_input`, `invalid_state`,
 `state_missing`, `storage_unavailable`, `permission_denied`, `expired`, `missing`, `ambiguous`, `unsupported`,
 `io_error`, `internal_error`, and `unknown`; optional system codes are `EACCES`, `EPERM`, `EROFS`, `ENOENT`, `ENOSPC`,
 `EDQUOT`, `EEXIST`, and `EBUSY`. A `call_denied` record carries the denial's `cause`, its `systemCode` when it is in
@@ -602,33 +616,19 @@ marketplace body or seller data.
   no user step: the agent tells the user and runs the original tool again only if the user asks, since it may create
   reports again.
 - `INVALID_TOOL_ARGUMENTS`, and the Ozon `PREFLIGHT_FAILED` of a schema failure, name the failing property of the
-  tool's own input schema; an argument outside the schema is never echoed. For `triggerUrl` the message says to omit it,
-  because the host hook supplies it after `browser_job`; only an `mcp__remote-devices__` tool gets the `browser_job`
-  `trigger_url` unchanged. Ozon period rules keep their own text.
+  tool's own input schema; an argument outside the schema is never echoed. For signed tools expecting `job_id`,
+  passing `triggerUrl`, `trigger_url`, or Ozon descriptor fields fails with `reason:"invalid_job_reference"`,
+  `exchangeState:"not_started"`, and `nextAction:"correct_arguments"`. Ozon period rules keep their own text.
 - A missing extension capability (`EXTENSION_UPDATE_REQUIRED`, or an Ozon capability refusal) while a version 2
   snapshot reports `pendingUpdateVersion` says the update is already downloaded: the user restarts the browser or
   applies it on app.e-comet.io; the Chrome Web Store page has no button for it.
 
-### Hook denials
+### Feedback hook denials
 
-When the hook itself refuses the local call, the host shows a `PreToolUse` denial whose reason starts with the code below,
+Signed browser jobs no longer use a PreToolUse/PostToolUse hook. Remaining plugin hooks cover update checks and
+feedback handoff (`feedback-handoff.mjs`). When the feedback hook refuses a call, the host shows a `PreToolUse` denial
+whose reason starts with its `FEEDBACK_*` code (defined by `describe_e_comet_tool({name:"prepare_e_comet_feedback"})`)
 and its trailing hook record carries the closed `cause` (and `systemCode` for a filesystem failure).
-
-| Hook denial | `cause` | Owner and action |
-| --- | --- | --- |
-| `HANDOFF_MISSING`, `HANDOFF_TOOL_MISMATCH` | `missing` | Agent flow: no authorization was waiting for this tool in this conversation. After a `HANDOFF_MISSING` from a local call made in the same parallel step as `browser_job`, retry the local tool alone once. Otherwise call `browser_job` once for the intended tool, then the local tool without authorization fields. |
-| `HANDOFF_EXPIRED` | `expired` | Agent flow: the waiting authorization outlived its 90 seconds. One fresh `browser_job` for that tool, then call the local tool right away. |
-| `HANDOFF_MODEL_AUTHORIZATION`, `HANDOFF_INVALID_INPUT` | `invalid_input` | Agent flow: the call itself carried `triggerUrl` or `trigger_url`, or arguments that are not an object; nothing was spent. Remove the field or fix the arguments and call the same local tool again, without a new `browser_job`. |
-| `HANDOFF_COPY_REQUIRED` | `invalid_input` | Agent flow, Cowork only: the device call lacked `triggerUrl`, and the host refuses arguments a hook changed; nothing was spent. Pass `trigger_url` from the same `browser_job` result, unchanged, as `triggerUrl` and call the same local tool again, without a new `browser_job`. |
-| `HANDOFF_INVALID_ENTRY`, `HANDOFF_INVALID_TOKEN` | `invalid_state` | e-Comet: the waiting authorization could not be read and is used up. One fresh `browser_job` for that tool, then the local tool; report if it repeats. |
-| `HANDOFF_INVALID_SESSION` | `invalid_event` | Host: its hook event carried no usable conversation identifier. Another `browser_job` cannot fix it; follow the host skill's plugin check, and report if it persists. |
-| `HANDOFF_DATA_DIR_UNAVAILABLE` | `storage_unavailable` | Host: it gave the hook no plugin storage. Another `browser_job` cannot fix it; follow the host skill's plugin check, and report if it persists. |
-| `HANDOFF_STORAGE_ERROR` | `io_error` | `ENOSPC` or `EDQUOT`: the user frees space; `EACCES`, `EPERM` or `EROFS`: the user restores access to the plugin storage; any other code: report. Another `browser_job` cannot fix it. |
-
-`HANDOFF_TOKEN_NOT_FOUND` is not a denial but a hook error the host shows beside the `browser_job` result: the hook
-found no authorization in the result the host handed it, and its `Diagnostics.responseShape` names that form (types,
-field names and lengths only). Nothing was staged, so the local call then answers `HANDOFF_MISSING`, which here does not
-mean a wrong call order. Another `browser_job` gets the same; owner e-Comet: report it with that form.
 
 ## Native DeepSeek failures
 

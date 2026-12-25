@@ -29,7 +29,7 @@ const boundedText = (value) => typeof value === 'string' && value.length >= 1 &&
 // Parse boundary: the signed grant, read field by field.
 export const validateAuthorizedJobLimits = (authorization, foreignJobs = undefined) => {
     if (foreignJobs?.validate(authorization))
-        return;
+        return undefined;
     try {
         const grant = isRecord(authorization) ? authorization : {};
         const { job } = grant;
@@ -42,60 +42,61 @@ export const validateAuthorizedJobLimits = (authorization, foreignJobs = undefin
                 throw brokenRule('ozon_descriptor', 'Invalid Ozon promotion descriptor');
             }
             try {
-                parseOzonPromotionPeriod(job.dateFrom, job.dateTo);
+                const { dateFrom, dateTo } = parseOzonPromotionPeriod(job.dateFrom, job.dateTo);
+                return { jobType: 'ozon_seller_promotion_report', period: { dateFrom, dateTo } };
             }
             catch (error) {
                 throw brokenItems(error);
             }
-            return;
         }
         if (grant.jobType === 'ozon_seller_promotion_reports') {
             if (!hasExactOwnKeys(job, ['jobId', 'type', 'periods']) || job.type !== 'ozon-seller-promotion-reports') {
                 throw brokenRule('ozon_descriptor', 'Invalid Ozon promotion package descriptor');
             }
             try {
-                parsePromotionPeriods(job.periods);
+                const periods = parsePromotionPeriods(job.periods).map(({ dateFrom, dateTo }) => ({ dateFrom, dateTo }));
+                return { jobType: 'ozon_seller_promotion_reports', periods };
             }
             catch (error) {
                 throw brokenItems(error);
             }
-            return;
         }
         if (grant.jobType === 'ozon_seller_bestsellers_report') {
             if (!hasExactOwnKeys(job, ['jobId', 'type', 'categories']) || job.type !== 'ozon-seller-bestsellers-report')
                 throw brokenRule('ozon_descriptor', 'Invalid Ozon bestsellers descriptor');
             try {
-                parseBestsellerCategories(job.categories);
+                return { jobType: 'ozon_seller_bestsellers_report', categories: parseBestsellerCategories(job.categories) };
             }
             catch (error) {
                 throw brokenItems(error);
             }
-            return;
         }
         if (grant.jobType === 'ozon_seller_analytics_report') {
             if (!hasExactOwnKeys(job, ['jobId', 'type', 'reports']) || job.type !== 'ozon-seller-analytics-report') {
                 throw brokenRule('ozon_descriptor', 'Invalid Ozon analytics descriptor');
             }
             try {
-                parseAnalyticsReports(job.reports, grant.issuedAt);
+                const reports = parseAnalyticsReports(job.reports, grant.issuedAt).map(({ dateFrom, dateTo, breakdown }) => ({
+                    dateFrom,
+                    dateTo,
+                    breakdown,
+                }));
+                return { jobType: 'ozon_seller_analytics_report', reports };
             }
             catch (error) {
                 throw brokenItems(error);
             }
-            return;
         }
         if (grant.jobType === 'ozon_search_positions') {
             if (!hasExactOwnKeys(job, ['jobId', 'type', 'queries', 'skus', 'region', 'platform']) || job.type !== 'ozon-search-positions') {
                 throw brokenRule('ozon_descriptor', 'Invalid Ozon search positions descriptor');
             }
-            // The signer materializes defaults and trims, so a signed descriptor is already canonical. A signer trimming
-            // other whitespace than ECMAScript fails closed here: accepted residual, see
-            // docs/architecture/residuals/ozon.md.
             const { queries, skus, region, platform } = job;
-            if (!sameSearchPositionsRequest(canonicalSearchPositionsRequest({ queries, skus, region, platform }), job)) {
+            const request = canonicalSearchPositionsRequest({ queries, skus, region, platform });
+            if (!sameSearchPositionsRequest(request, job)) {
                 throw brokenRule('ozon_canonical', 'Ozon search positions descriptor is not canonical');
             }
-            return;
+            return { jobType: 'ozon_search_positions', request };
         }
         throw brokenRule('job_type', `Unsupported browser_job type: ${grant.jobType}`);
     }

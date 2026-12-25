@@ -378,6 +378,7 @@ export function createBridgeClientRuntime({ brokerClient, registration, extensio
                 ...(extensionLog ? { extensionLog } : {}),
                 extensionConnected: connected,
                 browserJobSupported: connections.extensionBrowserJobReady === true,
+                jobByIdSupported: connections.extensionJobByIdReady === true,
                 browserContext: connections.browserContext,
                 extensionLastConnectedAtMs: connections.extensionLastConnectedAtMs,
                 extensionLastDisconnectedAtMs: connections.extensionLastDisconnectedAtMs,

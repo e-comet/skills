@@ -1,3 +1,4 @@
+import { JOB_BY_ID_CAPABILITY } from './browser-job-reference.mjs';
 import { hasExactOwnKeys, hasOnlyOwnKeys, hasOwnKeys, isCanonicalIsoDay, isHttpStatus, isNonNegativeSafeInteger, isOneOf, isPositiveSafeInteger, isRecord, isUnknownArray, } from '../../shared/values.mjs';
 // Словарь протокола с расширением. Те же имена объявлены enum'ами в
 // расширении (src/local-agent-protocol.ts) и закреплены в
@@ -44,6 +45,8 @@ export const localMessage = (id, type, payload) => ({ id, type, payload });
 export const DIAGNOSTIC_SNAPSHOT_CAPABILITY = 'diagnostic_snapshot_v1';
 // Version 2 adds tab readiness and a downloaded update; an extension without this capability refuses version 2.
 export const DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY = 'diagnostic_snapshot_v2';
+// An explicit probe may ask the extension to restore a missing profile (`recoverProfile`); valid only with version 2.
+export const PROFILE_RECOVERY_CAPABILITY = 'diagnostic_snapshot_profile_recovery_v1';
 // A downloaded extension update waiting to be applied, in version 2 snapshots (a plain Chrome version).
 export const PENDING_UPDATE_VERSION_PATTERN = /^\d{1,9}(\.\d{1,9}){0,3}$/;
 export const CLIENT_TO_EXTENSION_MESSAGE_TYPES = [
@@ -261,16 +264,34 @@ export const parseComparisonFailure = (value) => {
             return { ...failure, comparisonLimits };
     }
 };
+export const WB_FILTERS_BY_QUERY_CAPABILITY = 'wb_filters_by_query@1';
 export const EXTENSION_CAPABILITIES = [
     'wb_fetch',
     'browser_job',
+    JOB_BY_ID_CAPABILITY,
     'seller_reviews',
     SELLER_LIST_ORGS_CAPABILITY,
     SELLER_CARD_COMPARISON_CAPABILITY,
-    'wb_filters_by_query@1',
+    WB_FILTERS_BY_QUERY_CAPABILITY,
     DIAGNOSTIC_SNAPSHOT_CAPABILITY,
     DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY,
+    PROFILE_RECOVERY_CAPABILITY,
 ];
+export const REQUIRED_JOB_CAPABILITIES = {
+    product_card: ['browser_job', JOB_BY_ID_CAPABILITY, 'wb_fetch'],
+    search_by_query: ['browser_job', JOB_BY_ID_CAPABILITY, 'wb_fetch'],
+    check_by_query: ['browser_job', JOB_BY_ID_CAPABILITY, 'wb_fetch'],
+    filters_by_query: ['browser_job', JOB_BY_ID_CAPABILITY, 'wb_fetch', WB_FILTERS_BY_QUERY_CAPABILITY],
+    recommendations_by_product: ['browser_job', JOB_BY_ID_CAPABILITY, 'wb_fetch'],
+    seller_reviews: ['browser_job', JOB_BY_ID_CAPABILITY, 'seller_reviews'],
+    seller_card_comparison: ['browser_job', JOB_BY_ID_CAPABILITY, SELLER_CARD_COMPARISON_CAPABILITY],
+    seller_list_orgs: ['browser_job', JOB_BY_ID_CAPABILITY, SELLER_LIST_ORGS_CAPABILITY],
+    ozon_seller_promotion_report: ['browser_job', JOB_BY_ID_CAPABILITY, OZON_PROMOTION_CAPABILITY],
+    ozon_seller_promotion_reports: ['browser_job', JOB_BY_ID_CAPABILITY, OZON_PROMOTION_PACKAGE_CAPABILITY],
+    ozon_seller_analytics_report: ['browser_job', JOB_BY_ID_CAPABILITY, OZON_ANALYTICS_CAPABILITY],
+    ozon_seller_bestsellers_report: ['browser_job', JOB_BY_ID_CAPABILITY, OZON_BESTSELLERS_CAPABILITY],
+    ozon_search_positions: ['browser_job', JOB_BY_ID_CAPABILITY, OZON_SEARCH_POSITIONS_CAPABILITY],
+};
 // Стадия операции продавца внутри payload'а `wb_fetch`. Расширение решает по ней,
 // какой admission применить, поэтому набор объявлен enum'ом SellerOperationStage в
 // src/local-agent-protocol.ts и закреплён в контракте наравне с именами сообщений.

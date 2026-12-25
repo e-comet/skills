@@ -1,8 +1,6 @@
 import { MAX_OZON_REPORT_PACKAGE_ITEMS, OZON_PACKAGE_STOP_REASONS } from '../domain/constants/limits.const.mjs';
 import { BRIDGE_CODES } from '../../transport/diagnostics/bridge-codes.mjs';
 import { ARTIFACT_FAILURE_CLASSES, DESCRIPTOR_RULES } from '../../transport/failures/vocabulary.mjs';
-import { MAX_BROWSER_JOB_TOKEN_BYTES } from '../../transport/mcp/limits.mjs';
-import { coworkCopyStep } from '../../transport/mcp/prose.mjs';
 import { browserJobRejectionDetailsSchema, closedValue, fileDeliverySchema } from '../../transport/mcp/results.mjs';
 import { array, nonNegativeInteger, object, objectUnion } from '../../transport/mcp/schema.mjs';
 // What the Ozon tools' contracts share: the trigger input, dates, artifacts and errors of a report, the package result,
@@ -11,12 +9,6 @@ import { array, nonNegativeInteger, object, objectUnion } from '../../transport/
 // or the local descriptor rule the signed job broke.
 export const ozonAuthorizationRejectedDetailsSchema = objectUnion(browserJobRejectionDetailsSchema, object({ bridgeCode: { type: 'string', enum: [...BRIDGE_CODES] } }, ['bridgeCode']), object({ rule: { type: 'string', enum: [...DESCRIPTOR_RULES] } }, ['rule']));
 export const artifactRejectedDetailsSchema = object({ class: { type: 'string', enum: [...ARTIFACT_FAILURE_CLASSES] }, systemCode: closedValue('systemCode') }, ['class']);
-export const ozonTriggerUrlProperty = {
-    type: 'string',
-    minLength: 1,
-    maxLength: MAX_BROWSER_JOB_TOKEN_BYTES,
-    description: 'Opaque browser authorization injected by the trusted Claude or Codex host hook immediately before this Ozon tool call. It is transport-only; model-authored arguments must omit both triggerUrl and trigger_url, except for an mcp__remote-devices__ tool, which gets the browser_job trigger_url unchanged.',
-};
 export const canonicalDateProperty = {
     type: 'string',
     pattern: '^\\d{4}-\\d{2}-\\d{2}$',
@@ -125,15 +117,11 @@ export const ozonScopeGuard = 'Signed e-Comet Ozon tools cover exactly four need
     'Uploading an existing XLSX is a separate action without browser_job. ' +
     'When the user asks for any other Ozon report or data (returns, finance, product management, traffic, campaigns, orders), no e-Comet Ozon tool applies: ' +
     'do not call browser_job, do not substitute the nearest tool, and do not run any Ozon tool as a probe; explain the supported operations and ask what the user wants. ';
-export const ozonHookInjection = 'The trusted Claude Code or Codex host hook injects the opaque transport-only triggerUrl; model-authored arguments must omit both triggerUrl and trigger_url. ' +
-    coworkCopyStep +
-    'Never decode, print, edit, or expose that authorization. ';
 export const ozonPackageContext = 'The extension automatically uses the first ready Seller context and pins its company for this package; never ask the user to focus a tab. A fresh authorization uses the then-current context and does not guarantee the previous company. ' +
     'Do not use local_bridge_status to pre-approve or skip the signed operation; the family capability and typed operation result are authoritative. ';
-export const ozonHandoffGuidance = 'OZON_AUTHORIZATION_REJECTED with the message "The trusted browser-job hook did not provide Ozon authorization." is the same missing handoff; treat it exactly like BROWSER_JOB_HANDOFF_REQUIRED. ';
 export const ozonPackageAuthorizationWorkflow = (browserJobType, businessArguments) => ozonScopeGuard +
-    `Call the remote browser_job exactly once with job {type:"${browserJobType}",${businessArguments}}, then invoke this local tool exactly once with the identical business array. ` +
-    ozonHookInjection +
+    `Call the remote browser_job once with job {type:"${browserJobType}",${businessArguments}}, then invoke this local tool once with its job_id. ` +
+    'Do not pass business parameters, a URL, JWT, or stockpile job_ids; parameters come from the signed job. ' +
     'Never automatically retry browser_job or the local report call; a fresh authorization requires an explicit user-directed retry. ' +
     'Caller order is execution priority; acceptance does not guarantee that every item will finish. ' +
     'For a user-directed continuation, include only the selected skipped items in a fresh package. Do not silently include completed or failed items. ' +
@@ -142,8 +130,7 @@ export const ozonPackageAuthorizationWorkflow = (browserJobType, businessArgumen
     'Use itemIndex to correlate the ordered results and stopReason to explain skipped work; a null stopReason means nothing was skipped, not that every item succeeded. ' +
     'OZON_EXECUTION_INTERRUPTED identifies an internal phase-delivery failure, not a Seller login or route diagnosis. ' +
     'Use its safe phase/createOutcome evidence: confirmed creation must not be repeated automatically; skipped work has not run. Offer an e-Comet bug report for persistent internal failures. ' +
-    ozonPackageContext +
-    ozonHandoffGuidance;
+    ozonPackageContext;
 export const liveToolAnnotations = {
     readOnlyHint: true,
     destructiveHint: false,

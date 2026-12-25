@@ -3,8 +3,7 @@ import { executeOzonReportPackage } from './package.mjs';
 import { OZON_PROMOTION_OPERATION_MAX_MS } from '../domain/constants/limits.const.mjs';
 import { ozonDescriptorRejected, safeOzonPromotionToolError } from '../domain/converters/errors.converter.mjs';
 import { ozonPackageDeadline } from '../domain/converters/package-result.converter.mjs';
-import { parsePromotionPeriods } from '../domain/policies/package.policy.mjs';
-import { assertOzonPromotionPeriodEqual, ozonPromotionArtifactName } from '../domain/policies/promotion.policy.mjs';
+import { ozonPromotionArtifactName } from '../domain/policies/promotion.policy.mjs';
 import { ToolExecutionError } from '../../shared/coded-error.mjs';
 import { StorageUnavailableError } from '../../shared/storage-unavailable.mjs';
 import { isRecord } from '../../shared/values.mjs';
@@ -15,14 +14,14 @@ const artifactRejected = (cause) => new ToolExecutionError('ARTIFACT_REJECTED', 
 const publicArtifact = ({ name, mimeType, size, sha256 }) => ({ name, mimeType, size, sha256 });
 const artifactResources = new WeakMap();
 export const getOzonPromotionArtifactResource = (result) => artifactResources.get(result);
-export const executeOzonPromotionJob = async ({ authorization, dateFrom: requestedFrom, dateTo: requestedTo, requestOzonPromotionReport, createArtifactWriter, jobBudget = { bytes: 0 }, now = Date.now, foreignJobs = undefined, }) => {
+export const executeOzonPromotionJob = async ({ authorization, requestOzonPromotionReport, createArtifactWriter, jobBudget = { bytes: 0 }, now = Date.now, foreignJobs = undefined, }) => {
     const grant = isRecord(authorization) ? authorization : {};
     let period;
     try {
-        validateAuthorizedJobLimits(authorization, foreignJobs);
-        if (grant.jobType !== 'ozon_seller_promotion_report')
+        const canonical = validateAuthorizedJobLimits(authorization, foreignJobs);
+        if (canonical?.jobType !== 'ozon_seller_promotion_report')
             throw new Error('Wrong Ozon promotion job type');
-        period = assertOzonPromotionPeriodEqual({ dateFrom: requestedFrom, dateTo: requestedTo }, grant.job);
+        period = canonical.period;
     }
     catch (error) {
         throw ozonDescriptorRejected(error) ?? authorizationRejected(error);
@@ -105,16 +104,13 @@ export const executeOzonPromotionJob = async ({ authorization, dateFrom: request
         throw artifactRejected(error);
     }
 };
-export const executeOzonPromotionPackageJob = async ({ authorization, periods, requestOzonReportPackage, createArtifactWriter, jobBudget = { bytes: 0 }, now = Date.now, foreignJobs = undefined, }) => {
-    const grant = isRecord(authorization) ? authorization : {};
+export const executeOzonPromotionPackageJob = async ({ authorization, requestOzonReportPackage, createArtifactWriter, jobBudget = { bytes: 0 }, now = Date.now, foreignJobs = undefined, }) => {
+    let periods;
     try {
-        validateAuthorizedJobLimits(authorization, foreignJobs);
-        if (grant.jobType !== 'ozon_seller_promotion_reports')
+        const canonical = validateAuthorizedJobLimits(authorization, foreignJobs);
+        if (canonical?.jobType !== 'ozon_seller_promotion_reports')
             throw new Error('Wrong Ozon promotion package job type');
-        const requested = parsePromotionPeriods(periods);
-        const signed = parsePromotionPeriods(isRecord(grant.job) ? grant.job.periods : undefined);
-        if (JSON.stringify(requested) !== JSON.stringify(signed))
-            throw new Error('Signed Ozon promotion periods do not match');
+        periods = canonical.periods;
     }
     catch (error) {
         throw ozonDescriptorRejected(error) ?? authorizationRejected(error);
@@ -122,8 +118,7 @@ export const executeOzonPromotionPackageJob = async ({ authorization, periods, r
     return executeOzonReportPackage({
         family: 'promotion',
         jobType: 'ozon_seller_promotion_reports',
-        // Parsed above: every period is an exact item object.
-        items: Array.isArray(periods) ? periods.filter(isRecord) : [],
+        items: periods.map((item) => ({ ...item })),
         packageDeadline: ozonPackageDeadline(authorization, now()),
         requestOzonReportPackage,
         createArtifactWriter,

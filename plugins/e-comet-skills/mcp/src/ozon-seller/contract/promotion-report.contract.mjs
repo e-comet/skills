@@ -1,8 +1,8 @@
-import { artifactRejectedDetailsSchema, canonicalDateProperty, localStorageUnavailableSchema, ozonAuthorizationRejectedDetailsSchema, ozonHandoffGuidance, ozonHookInjection, ozonPromotionArtifactSchema, ozonScopeGuard, ozonTriggerUrlProperty, reportToolAnnotations, } from './reports.mjs';
+import { artifactRejectedDetailsSchema, canonicalDateProperty, localStorageUnavailableSchema, ozonAuthorizationRejectedDetailsSchema, ozonPromotionArtifactSchema, ozonScopeGuard, reportToolAnnotations, } from './reports.mjs';
 import { EXTENSION_UPDATE_URL, OZON_PROMOTION_CAPABILITY, OZON_PROMOTION_MIN_EXTENSION_VERSION } from '../../transport/extension/wire.mjs';
 import { OZON_EXTENSION_OUTDATED_REASON, OZON_PROMOTION_TERMINAL_CODE_STAGES } from '../../transport/failures/vocabulary.mjs';
 import { BRIDGE_FAILURE_GUIDANCE, authorizationEndGuidance, completeContractGuidance, rejectionAndHandoffGuidance, reportDeliveryGuidance, runningAnswerGuidance, signedDiscovery, } from '../../transport/mcp/prose.mjs';
-import { fileDeliverySchema, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
+import { fileDeliverySchema, jobIdProperty, withJobFailure, withOperationDiagnostic, withRunningAnswer } from '../../transport/mcp/results.mjs';
 import { object, objectUnion, string } from '../../transport/mcp/schema.mjs';
 // Устаревшее расширение не получает собственный терминальный код: набор кодов зафиксирован в общем
 // с расширением контракте. Диагноз едет в message и в этих полях, поэтому его видно и агенту, и в
@@ -52,8 +52,8 @@ const ozonPromotionPreflightFailureSchema = object({
     }, ['code', 'message', 'stage', 'retryable']),
 }, ['ok', 'status', 'jobType', 'error']);
 const ozonAuthorizationWorkflow = ozonScopeGuard +
-    'This typed local tool owns the Ozon workflow. First call the remote browser_job({job:{type:"ozon_seller_promotion_report",dateFrom,dateTo}}) exactly once, then invoke this tool with the same dates as soon as it returns, never in the same parallel step. ' +
-    ozonHookInjection +
+    'This typed local tool owns the Ozon workflow. First call the remote browser_job({job:{type:"ozon_seller_promotion_report",dateFrom,dateTo}}) once, then invoke this tool once with its job_id, never in the same parallel step. ' +
+    'Do not pass dateFrom/dateTo, a URL, JWT, or stockpile job_ids; dates come from the signed job. ' +
     'local_bridge_status reports legacy WB browser context and must not be used to gate this Ozon tool; the Ozon capability and typed operation result are authoritative. ' +
     'Its extension version and Ozon capability fields are informational only: use them to explain a failure, never to skip or pre-approve this call. ';
 const promotionContract = 'Download the Ozon Seller promotion analytics report for one requested period as one XLSX workbook. ' +
@@ -61,7 +61,6 @@ const promotionContract = 'Download the Ozon Seller promotion analytics report f
     reportDeliveryGuidance +
     rejectionAndHandoffGuidance +
     BRIDGE_FAILURE_GUIDANCE +
-    ozonHandoffGuidance +
     'Use canonical inclusive dateFrom/dateTo dates with at most 89 inclusive days. One call produces one period and one workbook. ' +
     'Neighboring analytics are unavailable in this first tool: it does not provide product, traffic, finance, campaign, or other Ozon reports. ' +
     'The operation may create a saved report in Ozon, but it does not change products, campaigns, budgets, or seller settings. ' +
@@ -79,12 +78,8 @@ export const contract = {
         'May create a saved report. CREATE_OUTCOME_UNKNOWN means creation may have succeeded: obtain a separate retry decision. Never automatically repeat uncertain creates, rate-limited work or completed reports for delivery failure; preserve the private resource link and recover the same workbook. ' +
         "An unready route's message names its step when the extension knows the cause; extension_outdated details require an extension update. Never use WB-tab recovery or local_bridge_status to gate Ozon. " +
         completeContractGuidance,
-    inputSchema: object({
-        dateFrom: canonicalDateProperty,
-        dateTo: canonicalDateProperty,
-        triggerUrl: ozonTriggerUrlProperty,
-    }, ['dateFrom', 'dateTo']),
-    outputSchema: withRunningAnswer(withOperationDiagnostic(objectUnion(ozonPromotionSuccessSchema, ozonPromotionFailureSchema, ozonPromotionPreflightFailureSchema))),
+    inputSchema: object({ job_id: jobIdProperty }, ['job_id']),
+    outputSchema: withRunningAnswer(withOperationDiagnostic(withJobFailure(objectUnion(ozonPromotionSuccessSchema, ozonPromotionFailureSchema, ozonPromotionPreflightFailureSchema)))),
     annotations: reportToolAnnotations,
     workflow: {
         appliesTo: ['browser_job', 'ozon_seller_promotion_report'],
