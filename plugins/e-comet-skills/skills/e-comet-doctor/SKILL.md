@@ -15,7 +15,7 @@ host's supported bounded search again or search for the exact capability before 
 
 | Observed after search | Meaning | Next step |
 | --- | --- | --- |
-| No e-Comet tools | Installation or enablement is uncertain; in Cowork the remote connector may also be disconnected | Cowork: call host `ListConnectors` filtered for e-Comet. If `ListConnectors` shows the connector connected, verify in Customize → Plugins → Yours that e-Comet MCP Tools is installed and enabled, answer any local MCP permission prompt with Continue, and start a new task. Codex: use the [README fallback](https://github.com/e-comet/skills#troubleshooting) to check marketplace, plugin installation and enablement, then start a new task. No local probe is available. |
+| No e-Comet tools | Installation or enablement is uncertain; in Cowork the remote connector may also be disconnected | Cowork: call host `ListConnectors` filtered for e-Comet. If `ListConnectors` shows the connector connected, verify in Settings → Plugins that e-Comet MCP Tools is under Active (older app versions: Customize → Plugins → Yours), answer any local MCP permission prompt with Continue, and start a new chat (a new Cowork task where the app still shows a separate Cowork tab). Codex: use the [README fallback](https://github.com/e-comet/skills#troubleshooting) to check marketplace, plugin installation and enablement, then start a new task. No local probe is available. |
 | Local tools present, remote tools absent | Remote authorization, chat enablement, or connection is uncertain | Codex: call installation `e_comet_diagnose` with `safe_probes` and `codex_mcp_auth`. Cowork: call `ListConnectors`. Apply the connector rules below. |
 | Both present | Tools are visible in this task | Continue with the numbered steps below. |
 
@@ -74,7 +74,8 @@ specific observation, not a server-down diagnosis. A stored-credentials snapshot
 before a real call does not establish that the call will succeed.
 
 Only when remote tools fail with an observed network error while local tools work, suggest checking the host's
-network permission as a candidate: `Allow network egress` in Cowork, `Allow network access` in Codex. Neither
+network permission as a candidate: `Use the internet while making files` under Settings → Capabilities for a chat or
+Cowork task in the Claude app (older versions: `Allow network egress`), not for Code; `Allow network access` in Codex. Neither
 permission is a diagnosed cause from tool absence alone.
 
 For feedback sending or feedback-specific recovery, call `describe_e_comet_tool({name:"prepare_e_comet_feedback"})` once and follow the returned contract before feedback preparation.

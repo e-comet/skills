@@ -16,7 +16,7 @@
 <details>
 <summary>Claude (все версии)</summary>
 
-1. В левом нижнем углу нажмите на `Имя` → `Settings` → `Connectors` → `Add` → `Add custom connector`.
+1. Слева внизу откройте `Explore`. В разделе `Plugins` нажмите `Add` → `Add custom connector`.
 2. `Name`: e-Comet, `Remote MCP server URL`: https://mcp.e-comet.io/mcp → `Add`.
 3. У коннектора `e-comet` нажмите `Connect`, введите почту и код из письма, на экране «Права доступа» отметьте, что агент может читать и менять, и нажмите `Подтвердить`.
 
@@ -35,7 +35,7 @@
 ### Полная
 
 > [!IMPORTANT]
-> Необходим ИИ-агент с поддержкой плагинов: Claude Desktop (Cowork), Claude Code, ChatGPT Desktop (Codex), Codex CLI или DeepSeek Harness с платной подпиской.
+> Необходим ИИ-агент с поддержкой плагинов: Claude Desktop, Claude Code, ChatGPT Desktop (Codex), Codex CLI или DeepSeek Harness с платной подпиской.
 
 #### Браузер и расширение
 
@@ -47,32 +47,22 @@
 5. Для данных Ozon войдите в [ЛК Ozon Seller](https://seller.ozon.ru/app) в том же браузере.
 
 <details>
-<summary>Claude Desktop (режим Cowork или Code)</summary>
+<summary>Claude Desktop (чат и Code)</summary>
 
-1. В левом нижнем углу нажмите на `Имя` → `Settings` → `Capabilities`, включите `Allow network egress` и выберите `All domains` в `Domain allowlist`.
-2. В приложении Claude выберите `Chat and Cowork`, затем слева откройте `Customize` → `Plugins`.
-3. Справа нажмите `Add` → `Add marketplace` → `Add from a repository`.
-4. В поле `URL` укажите `https://github.com/e-comet/skills`, убедитесь что стоит галочка `Sync automatically` и нажмите `Sync`.
-5. Перейдите в `Discover`, найдите `e-Comet MCP Tools` и нажмите `Add` (или `+` на карточке). Если появится подтверждение запуска локального MCP, нажмите `Continue`.
-6. Перейдите в `Yours`, откройте карточку `e-Comet MCP Tools` → `Connectors` и подключите `e-comet`, авторизовавшись по почте.
-7. Начните новую задачу в режиме `Cowork`.
+1. В левом нижнем углу нажмите на `Имя` → `Settings` → `Capabilities`. Включите `Create and edit files` и `Use the internet while making files`. В строке `Allowed websites` должно быть `Any website`; если нет, измените через `Manage`.
+2. Закройте настройки и слева внизу откройте `Explore`.
+3. В разделе `Plugins` нажмите `Add` → `Add marketplace` → `Add from a repository`.
+4. В поле `URL` укажите `https://github.com/e-comet/skills`, убедитесь, что `Sync automatically` включено, и нажмите `Sync`.
+5. Найдите через поиск в `Explore` плагин `e-Comet MCP Tools` и нажмите `Add`. Если появится подтверждение запуска локального MCP, нажмите `Continue`.
+6. Откройте карточку плагина и в разделе `Connectors` подключите `e-comet`, авторизовавшись по почте.
+7. Начните новый чат или новую задачу в Code.
 
-Добавление marketplace и установка плагина — разные шаги. Если репозиторий уже добавлен, переходите к `Discover`; установка проверяется в `Yours` выбранного режима.
+Добавление marketplace и установка плагина — разные шаги. Если репозиторий уже добавлен, начните с шага 5.
 
 </details>
 
 <details>
 <summary>Claude Code CLI</summary>
-
-В приложении Claude:
-
-1. Выберите `Code`, затем слева откройте `Customize` → `Plugins`.
-2. Нажмите `Add` → `Add marketplace` → `Add from a repository`. Укажите `https://github.com/e-comet/skills` в поле `URL` и нажмите `Sync`.
-3. В `Discover` найдите `e-Comet MCP Tools` и нажмите `Add` (или `+` на карточке). Подтвердите установку.
-4. Проверьте плагин в `Yours`. В его карточке откройте `Connectors` и подключите `e-comet`, авторизовавшись по почте.
-5. Начните новую задачу в `Code`.
-
-Через терминал с установленным Claude Code CLI:
 
 ```bash
 claude plugin marketplace add https://github.com/e-comet/skills
@@ -244,36 +234,29 @@ codex plugin add e-comet-skills@e-comet-skills
 <a id="update-cowork"></a>
 
 <details>
-<summary>Claude Desktop (Cowork)</summary>
+<summary>Claude Desktop (чат и Code)</summary>
 
-1. Выберите `Chat and Cowork` → `Customize` → `Plugins` → `Yours`.
-2. Откройте саму карточку `e-Comet MCP Tools`. Справа вверху нажмите `⋮` → `Check for updates`.
-3. Дождитесь окончания проверки. Если обновление найдено, на этой же странице станет доступна кнопка `Update` — нажмите её и дождитесь завершения.
-4. Начните новую задачу в `Cowork`.
+1. В левом нижнем углу нажмите на `Имя` → `Settings` → `Plugins`.
+2. В разделе `Other plugins` откройте карточку `e-Comet MCP Tools`.
+3. Справа вверху нажмите `⋯` → `Check for updates` и дождитесь окончания проверки.
+4. Если обновление найдено, станет доступна кнопка `Update`. Нажмите её и дождитесь завершения.
+5. Начните новый чат или новую задачу в Code.
 
-`Check for updates` находится внутри карточки плагина; меню `⋮` в общем списке может содержать только `Disable` и `Remove`. Неактивная кнопка `Update` до проверки и дата `updated … ago` сами по себе не подтверждают, что установлена последняя версия.
+Если кнопка `Update` остаётся неактивной, откройте `Explore` → `Add` → `Manage marketplaces`, у `skills` нажмите `⋯` → `Check for updates` и повторите шаги.
 
 </details>
 
 <a id="update-claude-code"></a>
 
 <details>
-<summary>Claude Code</summary>
-
-В приложении Claude:
-
-1. Выберите `Code` → `Customize` → `Plugins` → `Yours` и откройте карточку `e-Comet MCP Tools`.
-2. Внутри карточки нажмите `⋮` → `Check for updates`, дождитесь проверки, затем нажмите `Update`, если обновление найдено.
-3. После обновления начните новую задачу в `Code`.
-
-Если в вашей версии интерфейса нет `Check for updates` или `Update` остаётся неактивной при наличии обновления, выполните в терминале с установленным Claude Code CLI:
+<summary>Claude Code CLI</summary>
 
 ```bash
 claude plugin marketplace update e-comet-skills
 claude plugin update e-comet-skills@e-comet-skills
 ```
 
-После команд в терминале выполните `/reload-plugins` в открытой CLI-сессии или перезапустите Claude Code. Для вкладки `Code` в приложении Claude перезапустите приложение и начните новую задачу.
+После команд в терминале выполните `/reload-plugins` в открытой CLI-сессии или перезапустите Claude Code.
 
 </details>
 
@@ -354,7 +337,7 @@ codex plugin add e-comet-skills@e-comet-skills
 
 1. Аккаунт e-Comet подключён к ИИ-агенту, и вы завершили вход. Это нужно и для аналитики кабинета, и для живых данных. См. инструкции для своего приложения при [базовой](#базовая) или [полной](#полная) установке.
 2. Для живых данных с WB и из ЛК селлера используется Полная установка: при Базовой их нет. Если они нужны, сделайте [Полную установку](#полная).
-3. При Полной установке в Claude и ChatGPT (Codex) добавлен marketplace `https://github.com/e-comet/skills`, а плагин `e-Comet MCP Tools` установлен и включён: в приложении Claude он в списке `Yours` того режима, где вы работаете (`Cowork` или `Code`), в ChatGPT — профиль → `Settings` → `Plugins` → `Browse directory` → `Personal` → `e-Comet MCP Tools`, и в разделе `Hooks` его карточки нажата кнопка `Trust all` (после каждого обновления плагина — заново). Для Claude Code CLI и Codex CLI выполнены шаги [Полной установки](#полная). В DeepSeek Harness плагин `e-Comet Skills` установлен и включён в `Plugins`.
+3. При Полной установке в Claude и ChatGPT (Codex) добавлен marketplace `https://github.com/e-comet/skills`, а плагин `e-Comet MCP Tools` установлен и включён: в приложении Claude он в `Settings` → `Plugins`, в разделе `Active`, в ChatGPT — профиль → `Settings` → `Plugins` → `Browse directory` → `Personal` → `e-Comet MCP Tools`, и в разделе `Hooks` его карточки нажата кнопка `Trust all` (после каждого обновления плагина — заново). Для Claude Code CLI и Codex CLI выполнены шаги [Полной установки](#полная). В DeepSeek Harness плагин `e-Comet Skills` установлен и включён в `Plugins`.
 4. Установлен Node.js 22 или новее, Chrome запущен. Расширение e-Comet установлено и включено. В расширении и плагине выбран один и тот же аккаунт e-Comet. Открыта вкладка Wildberries, где вы вошли в свой аккаунт.
 5. Все шаги инструкции [Базовая](#базовая) либо [Полная](#полная) выполнены (в зависимости от варианта установки).
 6. После любого изменения начата новая задача: в уже открытой оно не подхватится.
