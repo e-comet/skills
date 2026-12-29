@@ -64,4 +64,11 @@ export const REMOTE_E_COMET_TOOL_NAMES = [
     'reset_autopilots',
     'upload_ozon_market_report',
     'query_ozon_market_reports',
+    'ab_tests',
+    'ab_test_stats',
+    'ab_test_campaigns',
+    'ab_test_journal',
+    'upload_ab_test_photos',
+    'create_ab_test',
+    'update_ab_tests',
 ];
