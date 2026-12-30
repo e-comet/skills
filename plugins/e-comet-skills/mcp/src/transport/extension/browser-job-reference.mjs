@@ -16,6 +16,7 @@ export const SIGNED_JOB_TYPES = [
     'ozon_seller_analytics_report',
     'ozon_seller_bestsellers_report',
     'ozon_search_positions',
+    'ozon_seller_category_trends',
 ];
 export const SIGNED_LOCAL_TOOLS = new Set(SIGNED_JOB_TYPES.map((jobType) => (jobType.startsWith('ozon_') ? jobType : `wb_${jobType}`)));
 export const isJobId = (value) => typeof value === 'string' && value.length === 36 && JOB_ID_REGEX.test(value);

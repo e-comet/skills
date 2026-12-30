@@ -5,6 +5,7 @@ import { contract as marketWorkbook } from './ozon-seller/contract/market.contra
 import { contract as ozonPromotionReport } from './ozon-seller/contract/promotion-report.contract.mjs';
 import { contract as ozonPromotionReports } from './ozon-seller/contract/promotion-reports.contract.mjs';
 import { contract as ozonSearchPositions } from './ozon-seller/contract/search-positions.contract.mjs';
+import { contract as ozonCategoryTrends } from './ozon-seller/contract/trends.contract.mjs';
 import { contract as diagnoseContract } from './support/diagnostics/contract/diagnose.contract.mjs';
 import { contract as statusContract } from './support/diagnostics/contract/status.contract.mjs';
 import { contract as prepareContract } from './support/feedback/contract/prepare.contract.mjs';
@@ -39,6 +40,7 @@ const CONTEXT_CONTRACTS = [
     ozonAnalyticsReport,
     ozonBestsellersReport,
     ozonSearchPositions,
+    ozonCategoryTrends,
     marketWorkbook,
 ];
 // The tools whose complete contract describe_e_comet_tool serves: the signed tools, authorized by browser_job, and the
@@ -61,7 +63,8 @@ const directMarketplaceGuidance = "Use these tools for WB/Ozon tasks they cover,
 export const SERVER_INSTRUCTIONS = directMarketplaceGuidance +
     'Choose the typed local tool by intent; do not start with browser_job.\n' +
     'For a selected signed tool, get its full contract via describe_e_comet_tool unless already in this task, before browser_job. Once browser_job returns, call the local tool in a later step with its job_id; never stockpile job_ids or send a URL/JWT. For images, call wb_product_images directly. ' +
-    'Live WB stock/sizes/price/card/description/characteristics: wb_product_card; search ranking/top: wb_search_by_query; search filters: wb_filters_by_query; one article for queries: wb_check_by_query; recommendations: wb_recommendations_by_product; available Seller companies: wb_seller_list_orgs; review export: wb_seller_reviews; compare seller cards and get Excel: wb_seller_card_comparison. Ozon promotion: ozon_seller_promotion_report (one) or ozon_seller_promotion_reports (package); analytics by period/day: ozon_seller_analytics_report; download Товары на Ozon: ozon_seller_bestsellers_report; upload to e-Comet only on explicit request: ozon_market_workbook, using the completed export’s artifact_id for same-session handoff. позиции/места товаров в поиске Ozon по фразам: ozon_search_positions. ' +
+    'Live WB stock/sizes/price/card/description/characteristics: wb_product_card; search ranking/top: wb_search_by_query; search filters: wb_filters_by_query; one article for queries: wb_check_by_query; recommendations: wb_recommendations_by_product; available Seller companies: wb_seller_list_orgs; review export: wb_seller_reviews; compare seller cards and get Excel: wb_seller_card_comparison. Ozon promotion: ozon_seller_promotion_report (one) or ozon_seller_promotion_reports (package); own SKU analytics by period/day: ozon_seller_analytics_report; download Товары на Ozon: ozon_seller_bestsellers_report (7-day ranking); upload to e-Comet only on explicit request: ozon_market_workbook, using the completed export’s artifact_id for same-session handoff. позиции/места товаров в поиске Ozon по фразам: ozon_search_positions. ' +
+    'For Ozon Тренды, use ozon_seller_category_trends for daily category and seller order amounts in RUB. ' +
     proactiveFeedbackOffer +
     updateNoticeGuidance +
     hookDiagnosticGuidance +

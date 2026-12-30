@@ -1,7 +1,10 @@
 import { ToolExecutionError } from '../../shared/coded-error.mjs';
 import { StorageUnavailableError } from '../../shared/storage-unavailable.mjs';
+import { isRecord } from '../../shared/values.mjs';
+// Tables can contain hundreds of rows. Avoid repeating indentation for every cell in the MCP text copy.
+export const resultText = (value) => isRecord(value) && Array.isArray(value.columns) && Array.isArray(value.rows) ? JSON.stringify(value) : JSON.stringify(value, null, 2);
 export const textResult = (value, isError = false) => ({
-    content: [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+    content: [{ type: 'text', text: resultText(value) }],
     structuredContent: value,
     isError,
 });

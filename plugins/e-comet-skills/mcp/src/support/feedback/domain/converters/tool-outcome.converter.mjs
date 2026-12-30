@@ -80,7 +80,7 @@ const unwrapEnvelope = (value) => {
  * The fields other than `ok` are read only when the call names an e-Comet tool, local or remote; any
  * other tool contributes `ok` and the host's error flag, which cannot carry a value we did not define.
  */
-export const toolOutcomeProjector = ({ local, remote }) => {
+export const toolOutcomeProjector = ({ local, remote, fallbackReason }) => {
     const REMOTE_TOOL_NAME = new RegExp(`^mcp__(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|e-comet|plugin_e-comet-skills_e-comet|(?:claude_ai_)?https_mcp_e-comet_io_mcp)__(?:${remote.join('|')})$`);
     const isECometTool = (name) => typeof name === 'string' &&
         (local.has(toolSuffix(name)) ||
@@ -98,8 +98,12 @@ export const toolOutcomeProjector = ({ local, remote }) => {
             const { value, isError: envelopeError } = unwrapEnvelope(parsed);
             if (typeof value.ok === 'boolean')
                 outcome.ok = value.ok;
-            if (ours)
+            if (ours) {
                 Object.assign(outcome, closedOutcomeFields(value));
+                const reason = outcome.reason === undefined && fallbackReason?.(value);
+                if (reason && OUTCOME_GRAMMARS.reason.test(reason))
+                    outcome.reason = reason;
+            }
             if (envelopeError)
                 outcome.isError = true;
             break;

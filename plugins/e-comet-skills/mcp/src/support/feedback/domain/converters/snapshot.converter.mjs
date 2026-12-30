@@ -369,6 +369,7 @@ export const selectFeedbackDeviceSnapshot = (status) => {
             ozonSellerAnalyticsReportSupported: bool(status.extension.ozonSellerAnalyticsReportSupported),
             ozonSellerBestsellersReportSupported: bool(status.extension.ozonSellerBestsellersReportSupported),
             ozonSearchPositionsSupported: bool(status.extension.ozonSearchPositionsSupported),
+            ozonSellerCategoryTrendsSupported: bool(status.extension.ozonSellerCategoryTrendsSupported),
         })
         : undefined;
     const browserContext = record(status.browserContext) && isOneOf(['unknown', 'known'], status.browserContext.state)

@@ -9,7 +9,7 @@ const parseCanonicalDate = (value) => {
     const timestamp = Date.parse(`${value}T00:00:00.000Z`);
     return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value ? timestamp : NaN;
 };
-const moscowDateAt = (issuedAtSeconds) => {
+export const moscowDateAt = (issuedAtSeconds) => {
     if (!isNonNegativeSafeInteger(issuedAtSeconds))
         return undefined;
     const instant = new Date(issuedAtSeconds * 1000);

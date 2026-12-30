@@ -9,6 +9,7 @@ const PACKAGE_JOB_TYPES = {
     bestsellers: 'ozon_seller_bestsellers_report',
     analytics: 'ozon_seller_analytics_report',
     positions: 'ozon_search_positions',
+    trends: 'ozon_seller_category_trends',
 };
 const ozonBusyError = () => new ToolExecutionError('OZON_ADMISSION_CAPACITY_EXHAUSTED', 'Another Ozon operation is already active. Wait for it to finish before retrying this job_id.', 'local', false);
 // Scope revocation occurs before the release route's acknowledgement can suspend, so callers can safely
@@ -34,7 +35,7 @@ export const releaseAuthorizationInBackground = (lease, context) => {
     }
 };
 /**
- * Shared pre-authorization coordination for all 5 Ozon tools:
+ * Shared pre-authorization coordination for signed Ozon tools:
  * storage preflight -> capability check -> synchronous Ozon slot acquire -> authorize(reference) -> hold.bind(scopeId).
  */
 export const createAuthorize = ({ authorization, getBridgeStatus, slot, }) => {

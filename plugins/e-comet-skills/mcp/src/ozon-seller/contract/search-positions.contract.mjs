@@ -1,4 +1,4 @@
-import { liveToolAnnotations, ozonAuthorizationRejectedDetailsSchema, ozonPackageContext, ozonScopeGuard, preflightFailureSchema, } from './reports.mjs';
+import { liveToolAnnotations, ozonAuthorizationRejectedDetailsSchema, ozonPackageContext, ozonReadErrorSchema, ozonRouteGuidance, ozonScopeGuard, preflightFailureSchema, } from './reports.mjs';
 import { MAX_OZON_REPORT_PACKAGE_ITEMS, MAX_OZON_SEARCH_POSITIONS_SKUS, MAX_OZON_SEARCH_POSITIONS_TEXT_LENGTH, OZON_SEARCH_POSITIONS_PLATFORMS, OZON_SEARCH_POSITIONS_STOP_REASONS, } from '../domain/constants/limits.const.mjs';
 import { OZON_SEARCH_POSITIONS_TERMINAL_CODE_STAGES } from '../../transport/extension/wire.mjs';
 import { BRIDGE_FAILURE_GUIDANCE, authorizationEndGuidance, completeContractGuidance, rejectionAndHandoffGuidance, runningAnswerGuidance, signedDiscovery, } from '../../transport/mcp/prose.mjs';
@@ -12,13 +12,7 @@ const searchPositionsResultSchema = (() => {
         OZON_SKU_LIMIT_EXCEEDED: object({ limit: positiveInteger }, ['limit']),
         OZON_AUTHORIZATION_REJECTED: ozonAuthorizationRejectedDetailsSchema,
     };
-    const error = objectUnion(...Object.entries({ ...OZON_SEARCH_POSITIONS_TERMINAL_CODE_STAGES, OZON_EXECUTION_INTERRUPTED: 'execution' }).map(([code, stage]) => object({
-        code: { const: code },
-        message: { type: 'string', minLength: 1, maxLength: 500 },
-        stage: { const: stage },
-        retryable: { const: false },
-        ...(Object.hasOwn(details, code) ? { details: details[code] } : {}),
-    }, ['code', 'message', 'stage', 'retryable'])));
+    const error = ozonReadErrorSchema(OZON_SEARCH_POSITIONS_TERMINAL_CODE_STAGES, details);
     const row = (status, properties = {}) => object({
         itemIndex: { type: 'integer', minimum: 0, maximum: MAX_OZON_REPORT_PACKAGE_ITEMS - 1 },
         query: searchPositionsText,
@@ -83,7 +77,7 @@ const searchPositionsContract = "Get Ozon search places of given Ozon SKUs (own 
     'OZON_SEARCH_FAILED: Ozon failed this query; report the query as failed, no automatic retry. ' +
     "OZON_RATE_LIMITED: Ozon limited the requests; the package stopped and the remaining queries are skipped; no automatic retry. Ozon counts per minute, so a new job for the skipped queries waits at least a minute, on the user's decision. " +
     "OZON_SEARCH_POSITIONS_CAPABILITY_UNAVAILABLE: the connected extension cannot run this tool; the user updates the e-Comet extension, then a new authorization on the user's decision; opening an Ozon page does not help. " +
-    "OZON_ROUTE_NOT_READY: no ready Ozon Seller route was reachable; when its message names the step (open an Ozon Seller tab, choose one company, sign out and in again), relay that step; otherwise its cause is not established: ask the user to check the extension in the same browser profile and refresh any authenticated Ozon Seller page under https://seller.ozon.ru/app, then a new authorization on the user's decision; when the message says the browser connection closed, check local_bridge_status instead of a page. Never use WB-tab recovery for Ozon. " +
+    ozonRouteGuidance +
     "OZON_CONTEXT_CHANGED: the Seller company changed during the run, so the remaining queries are skipped; a new job on the user's decision pins the then-current company. " +
     "OZON_EXECUTION_INTERRUPTED: the extension's results could not be accepted; an internal e-Comet failure, not a Seller login or route problem; offer an e-Comet bug report. " +
     ozonPackageContext +

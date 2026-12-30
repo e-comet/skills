@@ -29,6 +29,9 @@ For `ecomet_not_authenticated` and `activation_profile_unavailable`, follow the 
 For `ozon_seller_bestsellers_report` category clarification, follow [Ozon bestsellers](../../mcp/TROUBLESHOOTING.md#ozon-bestsellers).
 Show the suggested paths and wait for the seller before a new request. Keep the other categories.
 
+For `ozon_seller_category_trends` access, category choice or a partial table, follow [Ozon category trends](../../mcp/TROUBLESHOOTING.md#ozon-category-trends).
+Only on request, sign a new job for `unread` dates. Combine results only when their `source` labels match.
+
 The host-neutral cases (`BRIDGE_*` causes, extension not installed, disabled or not activated, account mismatch,
 `WB_NOT_AUTHENTICATED`, `SELLER_LOGIN_REQUIRED`, `BROWSER_JOB_REJECTED`, `INVALID_TOOL_ARGUMENTS`, `OZON_ROUTE_NOT_READY`), the
 extension rules, the answer order, plain examples and common mistakes are in

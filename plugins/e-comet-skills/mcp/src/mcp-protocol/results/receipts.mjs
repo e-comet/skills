@@ -1,3 +1,4 @@
+import { resultText } from './serialize.mjs';
 import { isOneOf, isRecord } from '../../shared/values.mjs';
 import { isJobFailure, jobRetryDisposition } from '../../transport/mcp/job-failure.mjs';
 import { closedOutcomeFields } from '../../transport/mcp/results.mjs';
@@ -112,7 +113,7 @@ export const decorateOperationResult = (result, receipt) => {
     };
     const content = [...listOf(result.content)];
     const textIndex = content.findIndex((item) => isRecord(item) && item.type === 'text');
-    const text = { type: 'text', text: JSON.stringify(structuredContent, null, 2) };
+    const text = { type: 'text', text: resultText(structuredContent) };
     if (textIndex < 0)
         content.unshift(text);
     else

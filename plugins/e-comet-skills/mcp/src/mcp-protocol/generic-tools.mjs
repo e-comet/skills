@@ -7,10 +7,11 @@ export const describeToolContractTool = ({ signed, feedback, }) => {
     const describedToolName = described({ type: 'string', enum: [...names] }, 'Exact local e-Comet tool whose current supported tool contract is requested.');
     return {
         name: 'describe_e_comet_tool',
-        description: `Return the complete current workflow contract. For signed tools (${signed.join(', ')}), call once if not already available in the current task, before browser_job, without feedback consent. ` +
+        description: 'Return the complete current workflow contract. For signed tools, call once if not already available in the current task, before browser_job, without feedback consent. ' +
             'Do not insert discovery between successful browser_job and the dependent local call. ' +
             `For ${feedback.join(' or ')}, call this once only after the user has agreed to report an e-Comet problem and before the first feedback tool; ` +
-            'do not insert it between successful prepare, report_issue, and submit stages.',
+            'do not insert it between successful prepare, report_issue, and submit stages. ' +
+            `Signed tools include ${signed.join(', ')}.`,
         inputSchema: described(object({ name: describedToolName }, ['name']), 'Selects one current supported tool contract without executing a business operation.'),
         outputSchema: objectUnion(object({
             schemaVersion: { const: 1 },
@@ -45,7 +46,7 @@ export const runResultTool = {
         'RUN_RESULT_UNAVAILABLE: the result is gone (expired or e-Comet restarted) and the outcome is unknown; tell the user, and run the original tool again only if the user asks. ' +
         'It waits up to 30 s and returns that tool\'s own final answer unchanged, or "running" again with fresh progress: then tell the user the progress in one line and call it again.',
     inputSchema: object({ runId: described({ type: 'string', minLength: 1, maxLength: 64 }, 'The runId from a "running" answer of a long e-Comet tool.') }, ['runId']),
-    // Returns any of the ten finished answers unchanged, so only their shared envelope is typed: a union of their schemas
+    // Returns the original tool’s finished answer unchanged, so only their shared envelope is typed: a union of their schemas
     // would add about 395 KB to tools/list, and the original tools' schemas keep the finished answers typed.
     outputSchema: object({
         ok: boolean,

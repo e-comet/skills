@@ -129,6 +129,8 @@ const requestBroker = new RequestBroker({
                     return connections.extensionOzonBestsellersReady;
                 if (cap === 'ozon_search_positions@1')
                     return connections.extensionOzonSearchPositionsReady;
+                if (cap === 'ozon_seller_category_trends@1')
+                    return connections.extensionOzonTrendsReady;
                 return false;
             };
             const missing = required.find((cap) => !hasCapability(cap));

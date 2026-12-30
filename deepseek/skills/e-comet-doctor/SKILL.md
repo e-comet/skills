@@ -38,6 +38,9 @@ Adapter failures (`HANDOFF_*`, `ECOMET_*`, `MCP_CALL_FAILED`) arrive as a JSON o
 For `ozon_seller_bestsellers_report` category clarification, follow [Ozon bestsellers](../../../plugins/e-comet-skills/mcp/TROUBLESHOOTING.md#ozon-bestsellers).
 Show the suggested paths and wait for the seller before a new request. Keep the other categories.
 
+For `ozon_seller_category_trends` access, category choice or a partial table, follow [Ozon category trends](../../../plugins/e-comet-skills/mcp/TROUBLESHOOTING.md#ozon-category-trends).
+Only on request, sign a new job for `unread` dates. Combine results only when their `source` labels match.
+
 The public upstream tool contracts define marketplace parameters and recovery rules. This skill changes host diagnostics, not those contracts.
 
 For `wb_seller_card_comparison`, use the [comparison diagnostics](../../../plugins/e-comet-skills/mcp/DIAGNOSTICS.md#wb-seller-card-comparison).

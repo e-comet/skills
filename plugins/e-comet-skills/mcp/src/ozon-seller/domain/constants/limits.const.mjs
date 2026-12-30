@@ -1,6 +1,11 @@
 // A clarification is limited to five paths for one unresolved selection.
 export const MAX_OZON_CATEGORY_CANDIDATES = 5;
 export const MAX_OZON_REPORT_PACKAGE_ITEMS = 50;
+// Signed history covers the last 730 complete Moscow dates. Seller provides daily values for up to 28 at a time.
+export const MAX_OZON_TRENDS_INCLUSIVE_DAYS = 730;
+export const MAX_OZON_TRENDS_WINDOW_DAYS = 28;
+export const MAX_OZON_TRENDS_ITEMS = Math.ceil(MAX_OZON_TRENDS_INCLUSIVE_DAYS / MAX_OZON_TRENDS_WINDOW_DAYS);
+export const MAX_OZON_TRENDS_PATH_LENGTH = 2048;
 export const OZON_PACKAGE_STOP_REASONS = [
     'authorization_unavailable',
     'capability_unavailable',

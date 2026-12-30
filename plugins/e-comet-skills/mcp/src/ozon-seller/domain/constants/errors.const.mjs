@@ -1,4 +1,4 @@
-import { OZON_ANALYTICS_CAPABILITY, OZON_BESTSELLERS_CAPABILITY, OZON_PROMOTION_PACKAGE_CAPABILITY, OZON_SEARCH_POSITIONS_CAPABILITY, } from '../../../transport/extension/wire.mjs';
+import { OZON_ANALYTICS_CAPABILITY, OZON_BESTSELLERS_CAPABILITY, OZON_PROMOTION_PACKAGE_CAPABILITY, OZON_SEARCH_POSITIONS_CAPABILITY, OZON_TRENDS_CAPABILITY, } from '../../../transport/extension/wire.mjs';
 // The fields an outdated-extension refusal may carry; a value naming any other field is not ours.
 export const OZON_EXTENSION_OUTDATED_DETAIL_KEYS = [
     'reason',
@@ -49,6 +49,14 @@ export const OZON_PACKAGE_FAMILIES = {
         supportField: 'ozonSearchPositionsSupported',
         capability: OZON_SEARCH_POSITIONS_CAPABILITY,
         code: 'OZON_SEARCH_POSITIONS_CAPABILITY_UNAVAILABLE',
+        stage: 'context',
+    },
+    trends: {
+        name: 'Ozon category trends operation',
+        minVersion: '',
+        supportField: 'ozonSellerCategoryTrendsSupported',
+        capability: OZON_TRENDS_CAPABILITY,
+        code: 'OZON_TRENDS_CAPABILITY_UNAVAILABLE',
         stage: 'context',
     },
 };

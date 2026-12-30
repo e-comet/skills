@@ -391,6 +391,7 @@ export function createBridgeClientRuntime({ brokerClient, registration, extensio
                         ozonSellerAnalyticsReportSupported: connections.extensionOzonAnalyticsReady === true,
                         ozonSellerBestsellersReportSupported: connections.extensionOzonBestsellersReady === true,
                         ozonSearchPositionsSupported: connections.extensionOzonSearchPositionsReady === true,
+                        ozonSellerCategoryTrendsSupported: connections.extensionOzonTrendsReady === true,
                     }
                     : {}),
                 registration: publicRegistration(registrationResult),

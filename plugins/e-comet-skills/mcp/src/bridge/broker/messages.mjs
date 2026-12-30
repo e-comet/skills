@@ -6,7 +6,7 @@ import { safeExternalToolError } from './sanitize.mjs';
 import { bridgeCauseError } from '../cause.mjs';
 import { markRequestNotSent, ToolExecutionError } from '../../shared/coded-error.mjs';
 import { hasOnlyOwnKeys, isNonNegativeSafeInteger, isOneOf, isRecord } from '../../shared/values.mjs';
-import { DIAGNOSTIC_SNAPSHOT_CAPABILITY, DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY, PROFILE_RECOVERY_CAPABILITY, EXTENSION_TO_CLIENT_MESSAGE_TYPES, localMessage, MESSAGE_TYPES, OZON_ANALYTICS_CAPABILITY, OZON_BESTSELLERS_CAPABILITY, OZON_PROMOTION_CAPABILITY, OZON_PROMOTION_PACKAGE_CAPABILITY, OZON_SEARCH_POSITIONS_CAPABILITY, PENDING_UPDATE_VERSION_PATTERN, SELLER_CARD_COMPARISON_CAPABILITY, SELLER_LIST_ORGS_CAPABILITY, WB_FILTERS_BY_QUERY_CAPABILITY, } from '../../transport/extension/wire.mjs';
+import { DIAGNOSTIC_SNAPSHOT_CAPABILITY, DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY, PROFILE_RECOVERY_CAPABILITY, EXTENSION_TO_CLIENT_MESSAGE_TYPES, localMessage, MESSAGE_TYPES, OZON_ANALYTICS_CAPABILITY, OZON_BESTSELLERS_CAPABILITY, OZON_PROMOTION_CAPABILITY, OZON_PROMOTION_PACKAGE_CAPABILITY, OZON_SEARCH_POSITIONS_CAPABILITY, OZON_TRENDS_CAPABILITY, PENDING_UPDATE_VERSION_PATTERN, SELLER_CARD_COMPARISON_CAPABILITY, SELLER_LIST_ORGS_CAPABILITY, WB_FILTERS_BY_QUERY_CAPABILITY, } from '../../transport/extension/wire.mjs';
 import { JOB_BY_ID_CAPABILITY } from '../../transport/extension/browser-job-reference.mjs';
 import { parseBrowserJobRejection } from '../../transport/failures/rejection.mjs';
 // The frame checks the family validators share.
@@ -122,7 +122,7 @@ const isBrowserContext = (context) => isRecord(context) &&
  * frame parser, `rejectOperation(id, error)` settles a family operation by its id when no session request owns it, and
  * `handleOperation(session, message)` receives every parsed frame that is no session message.
  */
-export const createSessionMessages = ({ connections, requestBroker, log, broadcastStatus = () => undefined, parseMessage, rejectOperation, handleOperation, }) => {
+export const createSessionMessages = ({ connections, requestBroker, log, broadcastStatus = () => undefined, parseMessage, onInvalidOperation, rejectOperation, handleOperation, }) => {
     // Every correlated collection the extension (or the broker) can answer for one request id. Ownership decides the
     // collection: `a() || b()` would always touch the first and log a false late response for the others.
     const rejectRequest = (id, rejection) => requestBroker.hasPendingDiagnosticSnapshot?.(id)
@@ -156,6 +156,7 @@ export const createSessionMessages = ({ connections, requestBroker, log, broadca
             ozonSellerAnalyticsReportSupported: capabilities.includes(OZON_ANALYTICS_CAPABILITY),
             ozonSellerBestsellersReportSupported: capabilities.includes(OZON_BESTSELLERS_CAPABILITY),
             ozonSearchPositionsSupported: capabilities.includes(OZON_SEARCH_POSITIONS_CAPABILITY),
+            ozonSellerCategoryTrendsSupported: capabilities.includes(OZON_TRENDS_CAPABILITY),
             diagnosticSnapshotSupported: capabilities.includes(DIAGNOSTIC_SNAPSHOT_CAPABILITY),
             diagnosticSnapshotV2Supported: capabilities.includes(DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY),
             profileRecoverySupported: capabilities.includes(PROFILE_RECOVERY_CAPABILITY),
@@ -198,6 +199,9 @@ export const createSessionMessages = ({ connections, requestBroker, log, broadca
                 requestBroker.hasPendingDiagnosticSnapshot?.(fields.id)) {
                 requestBroker.rejectDiagnosticSnapshot(fields.id, new ToolExecutionError('EXTENSION_DIAGNOSTIC_INVALID', 'The extension diagnostic snapshot did not match the negotiated diagnostic_snapshot_v1 shape.', 'extension', false));
                 log(`rejected malformed diagnostic snapshot result ${fields.id}`);
+            }
+            else if (typeof fields.id === 'string') {
+                await onInvalidOperation?.(fields.id, fields.type, fields.payload);
             }
             return;
         }

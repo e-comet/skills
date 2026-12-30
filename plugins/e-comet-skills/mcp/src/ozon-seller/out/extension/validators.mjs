@@ -1,12 +1,13 @@
 import { categorySuggestions } from '../../domain/policies/bestsellers.policy.mjs';
 import { MAX_ID_LENGTH } from '../../../bridge/broker/messages.mjs';
-import { MAX_OZON_REPORT_PACKAGE_ITEMS } from '../../domain/constants/limits.const.mjs';
-import { safeOzonPromotionToolError } from '../../domain/converters/errors.converter.mjs';
+import { MAX_OZON_REPORT_PACKAGE_ITEMS, MAX_OZON_TRENDS_ITEMS } from '../../domain/constants/limits.const.mjs';
+import { isTrendErrorDetails, safeOzonPromotionToolError } from '../../domain/converters/errors.converter.mjs';
 import { parseOzonPromotionPeriod } from '../../domain/policies/promotion.policy.mjs';
 import { isSearchPositionsSkuList, isValidOzonSearchPositionsDetails } from '../../domain/policies/search-positions.policy.mjs';
-import { hasOnlyOwnKeys, isBoundedText, isNonNegativeSafeInteger, isOneOf, isPositiveSafeInteger, isRecord } from '../../../shared/values.mjs';
+import { isTrendBlock } from '../../domain/policies/trends.policy.mjs';
+import { hasExactOwnKeys, hasOnlyOwnKeys, isBoundedText, isNonNegativeSafeInteger, isOneOf, isPositiveSafeInteger, isRecord, } from '../../../shared/values.mjs';
 import { ARTIFACT_MAX_FILE_BYTES } from '../../../storage/limits.mjs';
-import { MESSAGE_TYPES, OZON_ANALYTICS_SERVER_MESSAGE_TYPES, OZON_ANALYTICS_TERMINAL_CODE_STAGES, isOzonAnalyticsTerminalDetails, isOzonExecutionInterruptionDetails, OZON_PROMOTION_SERVER_MESSAGE_TYPES, OZON_SEARCH_POSITIONS_TERMINAL_CODE_STAGES, } from '../../../transport/extension/wire.mjs';
+import { MESSAGE_TYPES, OZON_ANALYTICS_SERVER_MESSAGE_TYPES, OZON_ANALYTICS_TERMINAL_CODE_STAGES, isOzonAnalyticsTerminalDetails, isOzonExecutionInterruptionDetails, OZON_PROMOTION_SERVER_MESSAGE_TYPES, OZON_SEARCH_POSITIONS_TERMINAL_CODE_STAGES, OZON_TRENDS_TERMINAL_CODE_STAGES, } from '../../../transport/extension/wire.mjs';
 import { MAX_BROWSER_JOB_TEXT_LENGTH } from '../../../transport/mcp/limits.mjs';
 // The Ozon frame validators (refactor spec §7.4): the operation this process sends, and every frame the extension
 // answers with, by type, before the frame reaches its request.
@@ -170,12 +171,35 @@ export const isValidOzonSearchPositionsResult = (payload, skus) => {
         isBoundedText(error.message, MAX_SAFE_MESSAGE_LENGTH) &&
         (!Object.hasOwn(error, 'details') || (!skipped && isValidOzonSearchPositionsDetails(error.code, error.details))));
 };
-// The Ozon frames beside the extension's own vocabulary: the Ozon operations, their report phases and position results.
+// Before correlation only the block's own dates can be checked. The package checks them again against its signed item.
+export const isValidOzonTrendsResult = (payload, expected) => {
+    if (!isRecord(payload) || !isNonNegativeSafeInteger(payload.itemIndex) || payload.itemIndex >= MAX_OZON_TRENDS_ITEMS)
+        return false;
+    if (payload.ok === true)
+        return hasExactOwnKeys(payload, ['itemIndex', 'ok', 'block']) && isTrendBlock(payload.block, expected);
+    const skipped = payload.status === 'skipped';
+    const keys = skipped ? ['itemIndex', 'ok', 'status', 'error'] : ['itemIndex', 'ok', 'error'];
+    if (payload.ok !== false || !hasExactOwnKeys(payload, keys) || !isRecord(payload.error))
+        return false;
+    const { error } = payload;
+    const errorKeys = ['code', 'stage', 'retryable', 'message'];
+    if (Object.hasOwn(error, 'details'))
+        errorKeys.push('details');
+    return (hasExactOwnKeys(error, errorKeys) &&
+        typeof error.code === 'string' &&
+        Object.hasOwn(OZON_TRENDS_TERMINAL_CODE_STAGES, error.code) &&
+        OZON_TRENDS_TERMINAL_CODE_STAGES[error.code] === error.stage &&
+        error.retryable === false &&
+        isBoundedText(error.message, MAX_SAFE_MESSAGE_LENGTH) &&
+        (!Object.hasOwn(error, 'details') || (!skipped && isTrendErrorDetails(error.code, error.details))));
+};
+// The Ozon frames beside the extension's own vocabulary: report streams and phases, positions and trends results.
 export const OZON_OPERATION_TYPES = [
     ...OZON_PROMOTION_SERVER_MESSAGE_TYPES,
     ...OZON_ANALYTICS_SERVER_MESSAGE_TYPES,
     MESSAGE_TYPES.ozonReportPhase,
     MESSAGE_TYPES.ozonSearchPositionsResult,
+    MESSAGE_TYPES.ozonSellerCategoryTrendsResult,
 ];
 // An Ozon frame's payload is valid for its type; a frame of any other type is not checked here.
 export const isValidOzonOperationPayload = (type, payload) => {
@@ -201,6 +225,8 @@ export const isValidOzonOperationPayload = (type, payload) => {
     if (type === MESSAGE_TYPES.ozonAnalyticsResult && !isValidIndexedOzonResult(payload, 'analytics'))
         return false;
     if (type === MESSAGE_TYPES.ozonSearchPositionsResult && !isValidOzonSearchPositionsResult(payload))
+        return false;
+    if (type === MESSAGE_TYPES.ozonSellerCategoryTrendsResult && !isValidOzonTrendsResult(payload))
         return false;
     return true;
 };

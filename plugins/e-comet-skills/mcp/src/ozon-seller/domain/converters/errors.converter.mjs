@@ -1,11 +1,26 @@
 import { OZON_AUTHORIZATION_ROUTE_CODES, OZON_EXTENSION_OUTDATED_DETAIL_KEYS, OZON_PACKAGE_FAMILIES, } from '../constants/errors.const.mjs';
+import { MAX_OZON_CATEGORY_CANDIDATES } from '../constants/limits.const.mjs';
 import { ToolExecutionError } from '../../../shared/coded-error.mjs';
 import { StorageUnavailableError } from '../../../shared/storage-unavailable.mjs';
-import { hasOnlyOwnKeys, isOneOf, isRecord } from '../../../shared/values.mjs';
+import { hasExactOwnKeys, hasOnlyOwnKeys, isBoundedText, isNonNegativeSafeInteger, isOneOf, isRecord, isUnknownArray, } from '../../../shared/values.mjs';
 import { BRIDGE_CODES } from '../../../transport/diagnostics/bridge-codes.mjs';
 import { EXTENSION_UPDATE_URL, MAX_SAFE_MESSAGE_LENGTH, OZON_PROMOTION_CAPABILITY, OZON_PROMOTION_MIN_EXTENSION_VERSION, isOzonExecutionInterruptionDetails, } from '../../../transport/extension/wire.mjs';
 import { browserJobRejectionDetails, rejectionGuidance } from '../../../transport/failures/rejection.mjs';
 import { OZON_EXTENSION_OUTDATED_REASON, OZON_PROMOTION_TERMINAL_CODE_STAGES, artifactFailureDetails, artifactFailureMessage, artifactRejectedDetails, bridgeCodeDetails, descriptorRuleDetails, safeExtensionVersion, } from '../../../transport/failures/vocabulary.mjs';
+import { MAX_BROWSER_JOB_TEXT_LENGTH } from '../../../transport/mcp/limits.mjs';
+// Parse boundary: only a waiting time or candidate paths are safe evidence on a trends failure.
+export const isTrendErrorDetails = (code, value) => {
+    if (!isRecord(value))
+        return false;
+    if (code === 'OZON_RATE_LIMITED')
+        return hasExactOwnKeys(value, ['retryAfterSeconds']) && isNonNegativeSafeInteger(value.retryAfterSeconds);
+    return (code === 'OZON_TRENDS_CATEGORY_UNAVAILABLE' &&
+        hasExactOwnKeys(value, ['candidates']) &&
+        isUnknownArray(value.candidates) &&
+        value.candidates.length >= 1 &&
+        value.candidates.length <= MAX_OZON_CATEGORY_CANDIDATES &&
+        value.candidates.every((path) => isBoundedText(path, MAX_BROWSER_JOB_TEXT_LENGTH) && path.trim() === path && !/\p{Cc}/u.test(path)));
+};
 // The Ozon error mapping (refactor spec §7.5): the closed terminal an Ozon operation ends with, a local failure
 // normalized into it, and the refusals of an outdated extension, an unavailable route and a broken signed descriptor.
 export const ozonPromotionError = (code, message) => new ToolExecutionError(code, message, OZON_PROMOTION_TERMINAL_CODE_STAGES[code], false);

@@ -46,10 +46,10 @@ The canonical source and tests live in the private skills repository. This direc
 The MCP never listens on a network port. After it starts, it registers a small native messaging host for the
 browsers; the e-Comet extension starts that host through the browser, and every MCP process connects to it through a
 per-user local channel. Chrome lets only the official e-Comet Chrome Web Store extension start the host. The extension
-asks once for its permission to connect to the local app, in Chrome's own alert. Full WB responses and artifacts are
-stored below the host plugin-data root; MCP tool results contain only compact summaries and local paths.
+asks once for its permission to connect to the local app, in Chrome's own alert. The local MCP stores full WB
+responses and artifacts in local files. Ozon search positions and category trends return inline tables.
 
-Each result file is UTF-8 NDJSON with one fetched unit per line:
+WB result files use UTF-8 NDJSON with one fetched unit per line.
 
 - product card: `{ jobId, nmId, key, url, response }`;
 - search: `{ jobId, queryIndex, query, page, url, response }`;
@@ -87,6 +87,8 @@ Local tools:
   authorization and one local call; the connected extension must advertise the analytics capability;
 - `ozon_seller_bestsellers_report` — exports one Товары на Ozon XLSX covering seven days. Omit `categories` or pass `[]` for Ozon’s preselection for the current company. Explicit names or paths replace it and share one ranking.
   An unresolved selection may return up to five full paths for the seller to choose from before a new request.
+- `ozon_seller_category_trends` — returns an inline table from «Тренды» for one category and period. Each row
+  gives the Moscow date and order amounts in RUB for all sellers in the category and for the current seller.
 - `ozon_search_positions` — returns the Ozon search places of 1–10 SKUs for 1–50 ordered queries as one inline JSON
   table through one `browser_job` authorization and one local call; the connected extension must advertise the search
   positions capability;
@@ -108,7 +110,7 @@ The short `tools/list` catalog routes by intent; `describe_e_comet_tool({name})`
 - `wb_product_card`, `wb_search_by_query`, `wb_check_by_query`, `wb_filters_by_query`, `wb_recommendations_by_product`,
   `wb_seller_list_orgs`, `wb_seller_reviews`, `wb_seller_card_comparison`;
 - `ozon_seller_promotion_report`, `ozon_seller_promotion_reports`, `ozon_seller_analytics_report`,
-  `ozon_seller_bestsellers_report`, `ozon_search_positions`.
+  `ozon_seller_bestsellers_report`, `ozon_seller_category_trends`, `ozon_search_positions`.
 
 The same lookup also supports `prepare_e_comet_feedback` and `submit_e_comet_feedback`, which share one feedback contract. Successful `tools/call` output has `schemaVersion:1`, `type:"e_comet_tool_contract"`, `requestedTool` equal to the requested name, `appliesTo:["browser_job",name]` for a signed tool (or `["prepare_e_comet_feedback","report_issue","submit_e_comet_feedback"]` for either feedback name), and a nonempty `contract` string. The JSON text content mirrors `structuredContent`. The lookup is read-only: it does not start or contact the bridge, extension, signer, or marketplace, and needs no feedback consent for a signed tool. An unsupported name or failed lookup stops that tool's workflow before authorization; do not infer authorization from a catalog description alone.
 
@@ -126,12 +128,13 @@ The agent discovers the matching typed local tool first, calls remote `browser_j
 No plugin hook or manual token copying participates in browser-job authorization on Claude, Codex, Cowork, or DeepSeek.
 The local MCP sends `{jobId, expectedJobType}` to the Chrome extension over the native bridge. The extension fetches the
 signed job using its own e-Comet OAuth session, verifies the RS256 signature, expiry, owner UUID, job ID, job type, and
-exact signed scope before registering `jti`, and rejects operations without matching authorization. Marketplace response
-bodies remain on the user's computer and do not pass through e-Comet backend services.
+exact signed scope before registering `jti`, and rejects operations without matching authorization. The extension
+returns marketplace data to the local MCP without routing it through the signer. The agent receives trend rows
+inline, so the host may include these amounts in conversation history.
 
 The plural promotion signer accepts exactly `periods:[{dateFrom,dateTo},...]`; the analytics signer accepts exactly
 `reports:[{dateFrom,dateTo,breakdown},...]`. Each signs one descriptor containing the complete caller-ordered array.
-Promotion, analytics and search positions are separate variants and are never mixed. Package streams and ACKs carry an item index under
+Promotion, analytics, search positions and category trends use separate jobs. Report streams and ACKs carry an item index under
 one shared Ozon report owner and correlation. The create phase is never automatically retried after dispatch ambiguity.
 Completed artifacts remain available when later items fail, and a partial response lists every complete, failed, and
 skipped item.
@@ -147,10 +150,17 @@ context; opening or summarizing a workbook is a separate explicit action. Artifa
 workbook is limited to 100 MiB and each job to 500 MiB; a completed workbook is never evicted by another export and is
 removed only once its retention has elapsed.
 
-Ozon report tools likewise return the original XLSX workbooks as private `resource_link` entries rooted in the launching
+Ozon downloads likewise return the original XLSX workbooks as private `resource_link` entries rooted in the launching
 host's plugin data. The plugin does not add a workbook reader or converter; the originating agent may use its normal
 file and spreadsheet capabilities when the user asks to inspect a workbook. Files of older releases are left where
 they are; new payloads never fall back there.
+
+For «Тренды», sign one exact `category` name or path and inclusive `dateFrom` and `dateTo` within the last
+730 complete Moscow days. The extension reads the newest dates first in blocks of up to 28 days. The result
+lists `rows` in ascending date order. Amounts use the price paid by the buyer. A missing or zero category
+amount puts the date in `noData`. A seller zero stays numeric and a missing seller amount is `null`.
+Only on request, sign a new job for the `unread` dates. Combine results only if their `source` labels match.
+See [Ozon category trends](TROUBLESHOOTING.md#ozon-category-trends).
 
 `ozon_seller_promotion_report` needs an extension build that announces the Ozon promotion capability. An older
 build cannot run the report at all, so the tool answers with an explicit outdated-extension diagnosis naming the

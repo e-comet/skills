@@ -17,6 +17,7 @@ export const MESSAGE_TYPES = {
     ozonAnalyticsOperation: 'ozon_seller_analytics_report_operation',
     ozonAnalyticsStreamAck: 'ozon_seller_analytics_report_stream_ack',
     ozonSearchPositionsOperation: 'ozon_search_positions_operation',
+    ozonSellerCategoryTrendsOperation: 'ozon_seller_category_trends_operation',
     // расширение -> local MCP
     helloAck: 'hello_ack',
     wbFetchResult: 'wb_fetch_result',
@@ -36,12 +37,15 @@ export const MESSAGE_TYPES = {
     ozonAnalyticsStreamEnd: 'ozon_seller_analytics_report_stream_end',
     ozonAnalyticsResult: 'ozon_seller_analytics_report_result',
     ozonSearchPositionsResult: 'ozon_search_positions_result',
+    ozonSellerCategoryTrendsResult: 'ozon_seller_category_trends_result',
     error: 'error',
     // в обе стороны (heartbeat)
     ping: 'ping',
     pong: 'pong',
 };
 export const localMessage = (id, type, payload) => ({ id, type, payload });
+// The extension validates this grant id separately from the broker-prefixed request id.
+export const MAX_AUTHORIZATION_ID_LENGTH = 256;
 export const DIAGNOSTIC_SNAPSHOT_CAPABILITY = 'diagnostic_snapshot_v1';
 // Version 2 adds tab readiness and a downloaded update; an extension without this capability refuses version 2.
 export const DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY = 'diagnostic_snapshot_v2';
@@ -131,6 +135,22 @@ export const OZON_SEARCH_POSITIONS_TERMINAL_CODE_STAGES = {
     POLL_FAILED: 'poll',
     POLL_EXHAUSTED: 'poll',
     OZON_SEARCH_FAILED: 'poll',
+    OZON_RATE_LIMITED: 'rate_limit',
+    OPERATION_CANCELLED: 'cancelled',
+    OPERATION_DEADLINE_EXCEEDED: 'deadline',
+};
+export const OZON_TRENDS_CAPABILITY = 'ozon_seller_category_trends@1';
+export const OZON_TRENDS_TERMINAL_CODE_STAGES = {
+    OZON_AUTHORIZATION_REJECTED: 'authorization',
+    OZON_ADMISSION_CAPACITY_EXHAUSTED: 'extension',
+    OZON_ROUTE_NOT_READY: 'route',
+    OZON_TRENDS_CAPABILITY_UNAVAILABLE: 'context',
+    OZON_CONTEXT_CHANGED: 'context',
+    PREFLIGHT_FAILED: 'preflight',
+    OZON_TRENDS_ACCESS_DENIED: 'preflight',
+    OZON_TRENDS_CATEGORY_UNAVAILABLE: 'preflight',
+    OZON_TRENDS_READ_FAILED: 'execution',
+    OZON_TRENDS_RESPONSE_INVALID: 'execution',
     OZON_RATE_LIMITED: 'rate_limit',
     OPERATION_CANCELLED: 'cancelled',
     OPERATION_DEADLINE_EXCEEDED: 'deadline',
@@ -291,6 +311,7 @@ export const REQUIRED_JOB_CAPABILITIES = {
     ozon_seller_analytics_report: ['browser_job', JOB_BY_ID_CAPABILITY, OZON_ANALYTICS_CAPABILITY],
     ozon_seller_bestsellers_report: ['browser_job', JOB_BY_ID_CAPABILITY, OZON_BESTSELLERS_CAPABILITY],
     ozon_search_positions: ['browser_job', JOB_BY_ID_CAPABILITY, OZON_SEARCH_POSITIONS_CAPABILITY],
+    ozon_seller_category_trends: ['browser_job', JOB_BY_ID_CAPABILITY, OZON_TRENDS_CAPABILITY],
 };
 // Стадия операции продавца внутри payload'а `wb_fetch`. Расширение решает по ней,
 // какой admission применить, поэтому набор объявлен enum'ом SellerOperationStage в

@@ -6,6 +6,7 @@ import { createMarketTool } from '../ozon-seller/in/mcp/market.tool.mjs';
 import { createPackageTool } from '../ozon-seller/in/mcp/package.tool.mjs';
 import { createPromotionReportTool } from '../ozon-seller/in/mcp/promotion-report.tool.mjs';
 import { createSearchPositionsTool } from '../ozon-seller/in/mcp/search-positions.tool.mjs';
+import { createTrendsTool, projectTrendsReceipt } from '../ozon-seller/in/mcp/trends.tool.mjs';
 import { createArtifacts } from '../ozon-seller/out/artifacts/xlsx.mjs';
 import { createAuthorization } from '../ozon-seller/out/extension/authorization.mjs';
 import { createOzonSlot } from '../ozon-seller/out/extension/operation-slot.mjs';
@@ -85,6 +86,14 @@ export const ozonSellerTools = (registry, { getBridgeStatus, ensureBroker, reque
             createPackageTool({ ...shared, family: 'bestsellers', answer: registry.answer('ozon_seller_bestsellers_report'), ozonPackage }),
         ],
         ['ozon_search_positions', createSearchPositionsTool({ ...shared, answer: registry.answer('ozon_search_positions'), ozonPackage })],
+        [
+            'ozon_seller_category_trends',
+            createTrendsTool({
+                ...shared,
+                answer: registry.answer('ozon_seller_category_trends', projectTrendsReceipt),
+                ozonPackage,
+            }),
+        ],
         ['ozon_market_workbook', createMarketTool(registry, market.execute)],
     ];
 };

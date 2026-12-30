@@ -302,6 +302,7 @@ export const jobFailureFromError = (error, fallback = {}) => {
         details.reason === 'extension_outdated' ||
         error.code === 'OZON_ANALYTICS_CAPABILITY_UNAVAILABLE' ||
         error.code === 'OZON_SEARCH_POSITIONS_CAPABILITY_UNAVAILABLE' ||
+        error.code === 'OZON_TRENDS_CAPABILITY_UNAVAILABLE' ||
         fallback.reason === 'extension_update_required') {
         return jobFailure({
             code: error.code,

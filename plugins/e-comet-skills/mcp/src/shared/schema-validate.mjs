@@ -95,9 +95,11 @@ export const validateSchemaValue = (value, schema) => {
     if (schema.type === 'array') {
         if (!Array.isArray(value) || value.length < (schema.minItems ?? 0) || value.length > (schema.maxItems ?? Infinity))
             return false;
-        const items = schema.items;
-        if (!value.every((item) => items !== undefined && validateSchemaValue(item, items)))
-            return false;
+        for (const [index, item] of value.entries()) {
+            const itemSchema = schema.prefixItems?.[index] ?? schema.items;
+            if (!itemSchema || !validateSchemaValue(item, itemSchema))
+                return false;
+        }
         return !schema.uniqueItems || hasUniqueItems(value);
     }
     if (schema.type === 'string') {

@@ -3,7 +3,7 @@ import { safeExternalToolError } from '../bridge/broker/sanitize.mjs';
 import { safeOzonPromotionToolError } from '../ozon-seller/domain/converters/errors.converter.mjs';
 import { OZON_OPERATION_TYPES, isValidOzonOperationPayload } from '../ozon-seller/out/extension/validators.mjs';
 import { ToolExecutionError } from '../shared/coded-error.mjs';
-import { isOneOf, isRecord } from '../shared/values.mjs';
+import { fieldOf, isNonNegativeSafeInteger, isOneOf, isRecord } from '../shared/values.mjs';
 import { AUTHORIZATION_FETCH_ERROR_CODES, localMessage, MESSAGE_TYPES, RETRYABLE_FETCH_ERROR_CODES, SELLER_FAILURE_CLASSES, SELLER_FAILURE_REASONS, UNCLASSIFIED_FETCH_ERROR_CODE, WB_FETCH_TIMEOUT_PHASES, wbaasRecoveryOutcome, } from '../transport/extension/wire.mjs';
 import { fetchFailureGuidance } from '../transport/failures/vocabulary.mjs';
 import { isValidSellerStreamChunk, isValidSellerStreamEnd, isValidSellerStreamStart } from '../wb-seller/out/extension/validators.mjs';
@@ -26,6 +26,12 @@ const isValidOperationPayload = (type, payload) => {
     return true;
 };
 export const parseExtensionServerMessage = (value) => parseServerMessage(value, { operationTypes: OZON_OPERATION_TYPES, isValidOperationPayload });
+// These messages always carry one indexed result. Promotion also has an unindexed variant handled separately.
+const indexedResults = new Map([
+    [MESSAGE_TYPES.ozonAnalyticsResult, 'analytics'],
+    [MESSAGE_TYPES.ozonSearchPositionsResult, 'positions'],
+    [MESSAGE_TYPES.ozonSellerCategoryTrendsResult, 'trends'],
+]);
 // The closed evidence a `wb_fetch_result` failure may carry beside its code (contract `wbFetchResultFields`).
 // Parse boundary: the fetch response as the extension sent it, read field by field.
 const sellerFailureReasons = SELLER_FAILURE_REASONS;
@@ -140,9 +146,9 @@ export const createExtensionProtocol = ({ connections, requestBroker, log, broad
             }
             return;
         }
-        if (type === MESSAGE_TYPES.ozonAnalyticsResult || type === MESSAGE_TYPES.ozonSearchPositionsResult) {
+        const family = typeof type === 'string' ? indexedResults.get(type) : undefined;
+        if (family) {
             const { itemIndex, ...result } = payload;
-            const family = type === MESSAGE_TYPES.ozonAnalyticsResult ? 'analytics' : 'positions';
             await requestBroker.resolveOzonReportPackageItem(id, family, itemIndex, result);
             return;
         }
@@ -185,6 +191,14 @@ export const createExtensionProtocol = ({ connections, requestBroker, log, broad
         log,
         broadcastStatus,
         parseMessage: parseExtensionServerMessage,
+        onInvalidOperation: (id, type, payload) => {
+            if (type !== MESSAGE_TYPES.ozonSellerCategoryTrendsResult || !requestBroker.hasPendingOzonReportPackage(id))
+                return;
+            // No ACK will signal a malformed block. Deliver only its index and a missing result so the package
+            // rejects it in order, preserving a valid preceding block received in the same read.
+            const index = fieldOf(payload, 'itemIndex');
+            return requestBroker.resolveOzonReportPackageItem(id, 'trends', isNonNegativeSafeInteger(index) ? index : undefined, null);
+        },
         rejectOperation,
         handleOperation,
     });

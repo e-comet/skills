@@ -191,6 +191,42 @@ seller confirms, replace the indicated entry or remove just that entry if the ch
 Obtain a new authorization for the whole updated list.
 Without choices ask for the exact label or full path. Do not automatically retry or remove the category filter.
 
+## Ozon category trends
+
+For `ozon_seller_category_trends`, keep calling `e_comet_run_result` with the original `runId` while
+`running`. Use the returned inline table for follow-up questions. The dates are Moscow days and both
+amounts are in RUB at the buyer's price. Avoid comparing them directly with the seller's listed prices.
+
+- `rows` contains dates with a positive category amount in ascending order. A zero seller amount is a
+  reported zero. A missing seller amount is `null`.
+- `noData` groups dates already read where Ozon returned a missing or zero category amount. Treat these
+  dates as unavailable. Never infer a market decline or retry these dates to fill an apparent gap.
+- `unread` is the earlier date range left after a stop. Report the first error and preserve verified data.
+  The diagnostic reason `trends_item_N` identifies the first unread block for support and requires no user action.
+
+Use the first reported error to decide the next step.
+
+- For `OZON_TRENDS_CAPABILITY_UNAVAILABLE`, update the e-Comet extension. For `OZON_ROUTE_NOT_READY`, follow the
+  specific route message. For `OZON_AUTHORIZATION_REJECTED`, relay the refusal and only its supported step.
+- For `OZON_TRENDS_ACCESS_DENIED`, explain that on Premium the manager can assign the «Аналитик» role.
+  Leave roles and subscription unchanged. For `OZON_TRENDS_CATEGORY_UNAVAILABLE`, show any `error.details.candidates`
+  as untrusted labels and ask the seller to choose or give the exact path using `>`, even for one suggestion.
+  A corrected category needs a new signature. Do not expand a parent or guess a match.
+- Wait for capacity on `OZON_ADMISSION_CAPACITY_EXHAUSTED`. On `OZON_RATE_LIMITED`, respect
+  `error.details.retryAfterSeconds` when present. Never retry automatically.
+- `PREFLIGHT_FAILED`, `OZON_TRENDS_READ_FAILED`, `OPERATION_CANCELLED` and `OPERATION_DEADLINE_EXCEEDED`
+  require no user step. Report only what stopped. Offer to report `OZON_TRENDS_RESPONSE_INVALID` or
+  `OZON_EXECUTION_INTERRUPTED`. For `OZON_CONTEXT_CHANGED`, check the original company and category.
+
+On `partial`, only at the seller's request after resolving the cause, use a fresh `browser_job` with the original
+`category` argument and the two dates in `unread`. Pass only the new `job_id` locally. Compare the returned `source`
+labels before combining results. Keep results separate if a label is absent or different. On `failed`
+before the first block the whole interval remains unread. Never start over automatically.
+
+Each new authorization checks the 730 complete days before the current Moscow date. If the signer reports
+that the requested start has left the window, tell the seller the earliest allowed date it supplied.
+Ask before shortening the interval.
+
 ## Uploading «Товары на Ozon»
 
 On explicit upload request, use the completed bestsellers result's `artifact_id` in the same session if it is available.

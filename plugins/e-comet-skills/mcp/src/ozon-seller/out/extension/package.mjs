@@ -3,10 +3,12 @@ import { MAX_OZON_REPORT_PACKAGE_ITEMS, OZON_PROMOTION_OPERATION_MAX_MS } from '
 import { normalizeOzonPromotionError, ozonPromotionError } from '../../domain/converters/errors.converter.mjs';
 import { isOzonPackageNotStarted } from '../../domain/converters/package-result.converter.mjs';
 import { isSearchPositionsSkuList } from '../../domain/policies/search-positions.policy.mjs';
+import { allTrendItems, isTrendItem, parseTrendJob, sameTrendItem } from '../../domain/policies/trends.policy.mjs';
 import { createOzonSlot } from './operation-slot.mjs';
-import { isValidOzonSearchPositionsResult } from './validators.mjs';
-import { hasExactOwnKeys, isRecord } from '../../../shared/values.mjs';
+import { isValidOzonSearchPositionsResult, isValidOzonTrendsResult } from './validators.mjs';
+import { hasExactOwnKeys, isBoundedText, isRecord } from '../../../shared/values.mjs';
 import { ARTIFACT_MAX_FILE_BYTES } from '../../../storage/limits.mjs';
+import { MAX_AUTHORIZATION_ID_LENGTH } from '../../../transport/extension/wire.mjs';
 // Parse boundary: frame payloads were checked by the frame validators; signed jobs and items are read field by field.
 const signedField = (key) => (job) => (isRecord(job) ? job[key] : undefined);
 // The correlation type of an Ozon report package; its frames are delivered by the request broker under it.
@@ -33,6 +35,39 @@ const OZON_PACKAGE_FAMILIES = {
             return (itemIndex, result) => isValidOzonSearchPositionsResult({ ...(isRecord(result) ? result : {}), itemIndex }, isSearchPositionsSkuList(skus) ? skus : []);
         },
     },
+    trends: {
+        jobType: 'ozon_seller_category_trends',
+        resultOnly: true,
+        signedItems: (job) => {
+            try {
+                return allTrendItems(parseTrendJob(job));
+            }
+            catch {
+                return undefined;
+            }
+        },
+        resultValidator: (_job, signedItems) => {
+            let binding;
+            let path;
+            let stop;
+            return (itemIndex, result) => {
+                const expected = signedItems[itemIndex];
+                const payload = { ...(isRecord(result) ? result : {}), itemIndex };
+                if (!isTrendItem(expected) || !isValidOzonTrendsResult(payload, expected))
+                    return false;
+                // A failed read leaves a contiguous prefix. Only the skipped remainder can follow.
+                if (stop !== undefined)
+                    return !payload.ok && payload.status === 'skipped' && payload.error.code === stop;
+                if (!payload.ok) {
+                    stop = payload.error.code;
+                    return true;
+                }
+                binding ??= payload.block.binding;
+                path ??= payload.block.path;
+                return payload.block.binding === binding && payload.block.path === path;
+            };
+        },
+    },
 };
 const exactOzonPackageItemsEqual = (family, requested, signed) => {
     if (!Array.isArray(requested) || !Array.isArray(signed) || requested.length !== signed.length)
@@ -40,6 +75,11 @@ const exactOzonPackageItemsEqual = (family, requested, signed) => {
     const signedItems = signed;
     if (family === 'positions')
         return requested.every((query, index) => typeof query === 'string' && query === signedItems[index]);
+    if (family === 'trends')
+        return signedItems.every((item, index) => {
+            const request = requested[index];
+            return isTrendItem(item) && isTrendItem(request) && sameTrendItem(item, request);
+        });
     if (family === 'bestsellers') {
         const first = requested[0];
         const grant = signedItems[0];
@@ -67,7 +107,7 @@ const exactOzonPackageItemsEqual = (family, requested, signed) => {
  * The Ozon package state machine over the correlation broker (refactor spec §7.4): one package per signed authorization,
  * checked against the lease's active scope, its authorization, the attested job type and the exact signed items before
  * it is sent through `route`; items run in order, each with its phases, its workbook stream and its result, and a
- * result-only family (search positions) with its result alone. `reservation` is the one Ozon reservation it shares with
+ * result-only family (positions or trends) with its result alone. `reservation` is the one Ozon reservation it shares with
  * the promotion state machine.
  */
 export const createOzonPackage = ({ correlation, route, reservation, slot = createOzonSlot(reservation), }) => {
@@ -366,6 +406,9 @@ export const createOzonPackage = ({ correlation, route, reservation, slot = crea
         const familySpec = Object.hasOwn(OZON_PACKAGE_FAMILIES, family) ? OZON_PACKAGE_FAMILIES[family] : undefined;
         const signedItems = familySpec?.signedItems(authorizationScope.job);
         if (familySpec === undefined ||
+            (family === 'trends' &&
+                (!isBoundedText(authorizationId, MAX_AUTHORIZATION_ID_LENGTH) ||
+                    !hasExactOwnKeys(packageRequest, ['family', 'items', 'deadlineAt']))) ||
             authorizationScope.authorizationId !== authorizationId ||
             authorizationScope.jobType !== familySpec.jobType ||
             !Array.isArray(items) ||
@@ -403,7 +446,7 @@ export const createOzonPackage = ({ correlation, route, reservation, slot = crea
             // The grant is distinct. Responses share the existing indexed analytics wire.
             family: family === 'bestsellers' ? 'analytics' : family,
             resultOnly,
-            isValidResult: familySpec.resultValidator?.(authorizationScope.job),
+            isValidResult: familySpec.resultValidator?.(authorizationScope.job, signedItems),
             items,
             deadlineAt: packageRequest.deadlineAt,
             authorizationExpiresAtMs,

@@ -26,7 +26,14 @@ export const createOzonPromotionRoute = ({ connections, sendExtension, }) => {
                         businessPayload: { queries: items },
                         name: 'search positions',
                     }
-                    : undefined;
+                    : family === 'trends'
+                        ? {
+                            ready: connections.extensionOzonTrendsReady,
+                            operationType: MESSAGE_TYPES.ozonSellerCategoryTrendsOperation,
+                            businessPayload: { items },
+                            name: 'category trends',
+                        }
+                        : undefined;
         if (route) {
             if (route.ready) {
                 sendExtension(localMessage(requestId, route.operationType, { authorizationId, ...route.businessPayload, deadlineAt }));

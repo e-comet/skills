@@ -1,4 +1,5 @@
 import { parseBestsellerCategories } from '../domain/policies/bestsellers.policy.mjs';
+import { parseTrendJob } from '../domain/policies/trends.policy.mjs';
 import { parseAnalyticsReports } from '../domain/policies/analytics.policy.mjs';
 import { parsePromotionPeriods } from '../domain/policies/package.policy.mjs';
 import { parseOzonPromotionPeriod } from '../domain/policies/promotion.policy.mjs';
@@ -82,6 +83,16 @@ export const validateAuthorizedJobLimits = (authorization, foreignJobs = undefin
                     breakdown,
                 }));
                 return { jobType: 'ozon_seller_analytics_report', reports };
+            }
+            catch (error) {
+                throw brokenItems(error);
+            }
+        }
+        if (grant.jobType === 'ozon_seller_category_trends') {
+            if (grant.issuedAt === undefined)
+                throw brokenRule('ozon_descriptor', 'Missing Ozon trends issue time');
+            try {
+                return { jobType: 'ozon_seller_category_trends', job: parseTrendJob(job, grant.issuedAt) };
             }
             catch (error) {
                 throw brokenItems(error);

@@ -113,9 +113,17 @@ export const preflightFailureSchema = (jobType) => object({
         retryable: { const: false },
     }, ['code', 'message', 'stage', 'retryable']),
 }, ['ok', 'status', 'jobType', 'error', 'stopReason']);
-export const ozonScopeGuard = 'Signed e-Comet Ozon tools cover exactly four needs: Товары на Ozon (bestsellers), Ozon Seller promotion analytics reports, Ozon Seller general analytics reports, and Ozon search places of given SKUs for given queries. ' +
-    'Uploading an existing XLSX is a separate action without browser_job. ' +
-    'When the user asks for any other Ozon report or data (returns, finance, product management, traffic, campaigns, orders), no e-Comet Ozon tool applies: ' +
+export const ozonReadErrorSchema = (codeStages, details) => objectUnion(...Object.entries({ ...codeStages, OZON_EXECUTION_INTERRUPTED: 'execution' }).map(([code, stage]) => object({
+    code: { const: code },
+    message: { type: 'string', minLength: 1, maxLength: 500 },
+    stage: { const: stage },
+    retryable: { const: false },
+    ...(Object.hasOwn(details, code) ? { details: details[code] } : {}),
+}, ['code', 'message', 'stage', 'retryable'])));
+export const ozonRouteGuidance = "OZON_ROUTE_NOT_READY: no ready Ozon Seller route was reachable; when its message names the step (open an Ozon Seller tab, choose one company, sign out and in again), relay that step; otherwise its cause is not established: ask the user to check the extension in the same browser profile and refresh any authenticated Ozon Seller page under https://seller.ozon.ru/app, then a new authorization on the user's decision; when the message says the browser connection closed, check local_bridge_status instead of a page. Never use WB-tab recovery for Ozon. ";
+export const ozonScopeGuard = 'Signed e-Comet Ozon tools cover Товары на Ozon (bestsellers ranked over 7 days), Ozon Seller promotion analytics reports, general analytics for own SKUs, search places of given SKUs for given queries and Тренды for daily category and seller order amounts (ozon_seller_category_trends). ' +
+    'Uploading an existing Товары на Ozon XLSX is a separate action without browser_job. ' +
+    'When the user asks for any other Ozon report or data (returns, finance, product management, traffic, campaigns, individual orders), no e-Comet Ozon tool applies: ' +
     'do not call browser_job, do not substitute the nearest tool, and do not run any Ozon tool as a probe; explain the supported operations and ask what the user wants. ';
 export const ozonPackageContext = 'The extension automatically uses the first ready Seller context and pins its company for this package; never ask the user to focus a tab. A fresh authorization uses the then-current context and does not guarantee the previous company. ' +
     'Do not use local_bridge_status to pre-approve or skip the signed operation; the family capability and typed operation result are authoritative. ';

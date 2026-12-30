@@ -65,7 +65,7 @@ without changing the outcome. `header_too_long` (the sign-in data exceeds the ex
 | `state` | Ordered compatibility summary: `initializing` (the first broker connect attempt is in flight), `waiting_for_extension`, `extension_connected_no_wb_tab`, `extension_context_unknown`, `ready`, or `extension_update_required` | It is neither a complete fault list nor permission to run/retry a business operation. |
 | `bridgeVersion`, `extensionProtocolVersion`, `instanceId` | Local build metadata and the identifier of this process | These fields do not prove that a route works. |
 | `extension.state`, `extension.route`, `extension.version`, `extension.lastConnectedAt`, `extension.lastDisconnectedAt` | Derived effective extension observation; states are `never_connected`, `connected`, `disconnected`; route is `direct` while this process holds a broker session, otherwise `none` | Retained version/time after disconnect is valid. A version is not an integrity or end-to-end check. |
-| `extension.ozonSellerPromotionReportSupported`, `extension.ozonSellerPromotionReportsSupported`, `extension.ozonSellerAnalyticsReportSupported`, `extension.ozonSellerBestsellersReportSupported`, `extension.ozonSearchPositionsSupported`, `ozonSellerPromotionReportSupported`, `ozonSellerPromotionReportsSupported`, `ozonSellerAnalyticsReportSupported`, `ozonSellerBestsellersReportSupported`, `ozonSearchPositionsSupported` | Capability reported by a connected extension; the top-level fields are legacy copies | Absence means unobserved, not `false`; the typed Ozon tool remains authoritative. |
+| `extension.ozonSellerPromotionReportSupported`, `extension.ozonSellerPromotionReportsSupported`, `extension.ozonSellerAnalyticsReportSupported`, `extension.ozonSellerBestsellersReportSupported`, `extension.ozonSearchPositionsSupported`, `extension.ozonSellerCategoryTrendsSupported`, `ozonSellerPromotionReportSupported`, `ozonSellerPromotionReportsSupported`, `ozonSellerAnalyticsReportSupported`, `ozonSellerBestsellersReportSupported`, `ozonSearchPositionsSupported`, `ozonSellerCategoryTrendsSupported` | A connected extension reports each capability. The top-level fields are legacy copies. | Absence means unobserved. The typed Ozon tool remains authoritative. |
 | `extensionLastConnectedAtMs`, `extensionLastDisconnectedAtMs`, `extensionVersion` | Compatibility copies of effective extension observations | Copies are not independent evidence. |
 | `browserContext.state`, `browserContext.wbTabConnected`, `browserContext.sellerTabConnected`, `browserContext.changedAt` | Extension-reported registered WB and WB Seller ports; state is `known` or `unknown` | Registered ports are not authenticated sessions. `changedAt` is not a freshness check and says nothing about Ozon. |
 | `storage.results`, `storage.marketplaceArtifacts`, `storage.feedbackArtifacts` | Resolved configuration. Each target has `state`: `ready` with `backend` `plugin_data`, `application_data`, or `override`, or `unavailable` with `reason` from the closed configuration vocabulary | `ready` does not prove a write. Status performs no write probe. Reasons are `plugin_data_missing`, `plugin_data_invalid`, `plugin_data_conflict`, `application_data_invalid`, `override_invalid`. |
@@ -678,6 +678,36 @@ On a category clarification, `reports[0].categories` retains the full requested 
 `reports[0].error.details` may contain only one-based `categoryNumber`, `match` (`missing` or `ambiguous`) and
 `candidates` (up to five full Ozon paths). No candidate authorizes a report. Show only the choices for that position
 and wait for the user, including when there is just one path. Do not copy tree data into diagnostics.
+
+## Ozon category trends
+
+`ozon_seller_category_trends` requires `ozon_seller_category_trends@1`. Early authorization failures follow
+the [job ID table](#early-authorization-failures-job_id). After admission the first failure stops new reads.
+Use its code, stage and available progress. Keep account identifiers, `source`, full bindings, response bodies
+and amounts out of diagnostics.
+
+For an interrupted read, the operation receipt and the feedback call list can include `reason: trends_item_N`.
+N is the first unread block in this job, numbered 1–27 from the newest dates to the oldest.
+It does not prove that the request reached Ozon and requires no user action.
+
+| Code | Stage | Observed outcome and user step |
+| --- | --- | --- |
+| `OZON_TRENDS_CAPABILITY_UNAVAILABLE` | context | The connected extension lacks this operation. Update the e-Comet extension. |
+| `OZON_AUTHORIZATION_REJECTED` | authorization | Relay the signed grant refusal. No additional user step without a specific cause. |
+| `OZON_ADMISSION_CAPACITY_EXHAUSTED` | extension | Wait for capacity. Do not replay an admitted operation. |
+| `OZON_ROUTE_NOT_READY` | route | Check the browser connection and the signed-in Ozon Seller page as directed by the message. |
+| `OZON_CONTEXT_CHANGED` | context | Check the original company and category before continuing. Never combine different selections. |
+| `PREFLIGHT_FAILED` | preflight | Access or the category tree could not be checked. No user step. |
+| `OZON_TRENDS_ACCESS_DENIED` | preflight | The employee lacks Trends access. On Premium the manager can grant the «Аналитик» role. |
+| `OZON_TRENDS_CATEGORY_UNAVAILABLE` | preflight | Ask for the exact path. Only this error may include up to five paths in `details.candidates`. |
+| `OZON_TRENDS_READ_FAILED` | execution | A read failed. No user step. |
+| `OZON_TRENDS_RESPONSE_INVALID`, `OZON_EXECUTION_INTERRUPTED` | execution | The result failed validation or the operation stopped without a recognized cause. Offer to report the problem. No user repair. |
+| `OZON_RATE_LIMITED` | rate_limit | Stop. Respect `details.retryAfterSeconds` when supplied. No automatic retry. |
+| `OPERATION_CANCELLED`, `OPERATION_DEADLINE_EXCEEDED` | cancelled, deadline respectively | Report cancellation or expiry. No user step. |
+
+On `partial`, preserve the verified dates and report the stop. On `failed` before the first block, the
+entire range is unread. A `complete` result may still contain `noData` ranges. See
+[Ozon category trends](TROUBLESHOOTING.md#ozon-category-trends) before requesting any more data.
 
 ## Ozon workbook uploads
 

@@ -14,6 +14,7 @@ export class ConnectionState {
     extensionOzonAnalyticsReady = false;
     extensionOzonBestsellersReady = false;
     extensionOzonSearchPositionsReady = false;
+    extensionOzonTrendsReady = false;
     extensionSellerCardComparisonReady = false;
     extensionSellerListOrgsReady = false;
     extensionDiagnosticSnapshotReady = false;
@@ -44,6 +45,7 @@ export class ConnectionState {
         this.extensionOzonAnalyticsReady = options.ozonSellerAnalyticsReportSupported === true;
         this.extensionOzonBestsellersReady = options.ozonSellerBestsellersReportSupported === true;
         this.extensionOzonSearchPositionsReady = options.ozonSearchPositionsSupported === true;
+        this.extensionOzonTrendsReady = options.ozonSellerCategoryTrendsSupported === true;
         this.extensionSellerCardComparisonReady = options.sellerCardComparisonSupported === true;
         this.extensionSellerListOrgsReady = options.sellerListOrgsSupported === true;
         this.extensionDiagnosticSnapshotReady = options.diagnosticSnapshotSupported === true;
@@ -72,6 +74,7 @@ export class ConnectionState {
         this.extensionOzonAnalyticsReady = false;
         this.extensionOzonBestsellersReady = false;
         this.extensionOzonSearchPositionsReady = false;
+        this.extensionOzonTrendsReady = false;
         this.extensionSellerCardComparisonReady = false;
         this.extensionSellerListOrgsReady = false;
         this.extensionDiagnosticSnapshotReady = false;

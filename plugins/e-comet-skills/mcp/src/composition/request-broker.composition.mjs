@@ -21,6 +21,7 @@ const LONG_SCOPE_JOB_TYPES = [
     'ozon_seller_analytics_report',
     'ozon_seller_bestsellers_report',
     'ozon_search_positions',
+    'ozon_seller_category_trends',
 ];
 // The request types of the families; the session requests use the wire's message types.
 const WB_FETCH = MESSAGE_TYPES.wbFetch;

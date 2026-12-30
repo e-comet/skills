@@ -9,7 +9,7 @@ import { array, boolean, described, nonNegativeInteger, object, objectUnion, pos
 // Result fragments every tool shares (spec §6.3): the error, the rejection, the receipt and the running answer, and
 // the closed outcome fields of a result. The tools/list golden file pins every schema built from them.
 const storageWarnings = array(string);
-// The signed tools' public job reference input (13 WB buyer, WB Seller, and Ozon Seller tools).
+// The signed tools' public job reference input (WB buyer, WB Seller, and Ozon Seller tools).
 export const jobIdProperty = {
     type: 'string',
     minLength: 36,

@@ -101,6 +101,7 @@ const bridgeStatusSchema = described(object({
         ozonSellerAnalyticsReportSupported: described(boolean, 'Capability reported for an Ozon analytics report; omission means unobserved.'),
         ozonSellerBestsellersReportSupported: described(boolean, 'Capability reported for an Ozon bestsellers report; omission means unobserved.'),
         ozonSearchPositionsSupported: described(boolean, 'Capability reported for Ozon search positions; omission means unobserved.'),
+        ozonSellerCategoryTrendsSupported: described(boolean, 'Whether the extension reports support for Ozon category trends. Omission means unobserved.'),
     }, ['state', 'route']), "Browser-extension observation from this process's broker session."),
     browserContext: described(object({
         state: described({ type: 'string', enum: ['unknown', 'known'] }, 'Whether registered WB browser-port facts were observed.'),
@@ -126,6 +127,7 @@ const bridgeStatusSchema = described(object({
     ozonSellerAnalyticsReportSupported: described(boolean, 'Legacy copy of the analytics-report capability; omission means unobserved.'),
     ozonSellerBestsellersReportSupported: described(boolean, 'Legacy copy of the bestsellers-report capability; omission means unobserved.'),
     ozonSearchPositionsSupported: described(boolean, 'Legacy copy of the search-positions capability; omission means unobserved.'),
+    ozonSellerCategoryTrendsSupported: described(boolean, 'Legacy copy of the category trends capability. Omission means unobserved.'),
     bridgeVersion: described(string, 'Version of the local bridge build producing this status.'),
     extensionProtocolVersion: described(positiveInteger, 'Extension protocol version supported by this bridge build.'),
     registration: described(nullable(described(object({
