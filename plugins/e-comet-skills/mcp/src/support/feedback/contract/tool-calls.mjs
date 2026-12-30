@@ -71,4 +71,8 @@ export const REMOTE_E_COMET_TOOL_NAMES = [
     'upload_ab_test_photos',
     'create_ab_test',
     'update_ab_tests',
+    'product_ratings',
+    'product_rating_history',
+    'update_orgs',
+    'autopilot_phrase_stats',
 ];
