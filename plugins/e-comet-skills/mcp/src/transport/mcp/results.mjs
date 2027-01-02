@@ -21,7 +21,7 @@ const releaseErrorSchema = object({
     code: string,
     message: string,
 }, ['code']);
-// Common early authorization/pre-dispatch failure branch shared by all 13 signed tools.
+// Common early authorization/pre-dispatch failure branch shared by all signed tools.
 // Disjoint from execution outcomes via required `reason`, `exchangeState`, and `nextAction`.
 export const jobFailureSchema = object({
     ok: { const: false },

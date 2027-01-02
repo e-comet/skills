@@ -156,6 +156,7 @@ export const OZON_TRENDS_TERMINAL_CODE_STAGES = {
     OPERATION_DEADLINE_EXCEEDED: 'deadline',
 };
 export const SELLER_CARD_COMPARISON_CAPABILITY = 'wb_seller_card_comparison@1';
+export const SELLER_PROMOTION_PRODUCTS_CAPABILITY = 'seller_promotion_products@1';
 export const SELLER_LIST_ORGS_CAPABILITY = 'wb_seller_list_orgs@1';
 export const COMPARISON_STAGES = ['list_orgs', 'compare', 'create_xlsx', 'poll_xlsx', 'download_xlsx'];
 export const COMPARISON_PERIODS = ['today', 'week', 'month', 'quarter'];
@@ -292,6 +293,7 @@ export const EXTENSION_CAPABILITIES = [
     'seller_reviews',
     SELLER_LIST_ORGS_CAPABILITY,
     SELLER_CARD_COMPARISON_CAPABILITY,
+    SELLER_PROMOTION_PRODUCTS_CAPABILITY,
     WB_FILTERS_BY_QUERY_CAPABILITY,
     DIAGNOSTIC_SNAPSHOT_CAPABILITY,
     DIAGNOSTIC_SNAPSHOT_V2_CAPABILITY,
@@ -306,6 +308,7 @@ export const REQUIRED_JOB_CAPABILITIES = {
     seller_reviews: ['browser_job', JOB_BY_ID_CAPABILITY, 'seller_reviews'],
     seller_card_comparison: ['browser_job', JOB_BY_ID_CAPABILITY, SELLER_CARD_COMPARISON_CAPABILITY],
     seller_list_orgs: ['browser_job', JOB_BY_ID_CAPABILITY, SELLER_LIST_ORGS_CAPABILITY],
+    seller_promotion_products: ['browser_job', JOB_BY_ID_CAPABILITY, SELLER_PROMOTION_PRODUCTS_CAPABILITY],
     ozon_seller_promotion_report: ['browser_job', JOB_BY_ID_CAPABILITY, OZON_PROMOTION_CAPABILITY],
     ozon_seller_promotion_reports: ['browser_job', JOB_BY_ID_CAPABILITY, OZON_PROMOTION_PACKAGE_CAPABILITY],
     ozon_seller_analytics_report: ['browser_job', JOB_BY_ID_CAPABILITY, OZON_ANALYTICS_CAPABILITY],
@@ -320,7 +323,20 @@ export const SELLER_OPERATION_STAGES = {
     create: 'create',
     poll: 'poll',
     download: 'download',
+    detail: 'detail',
+    probeFile: 'probe_file',
+    generateFile: 'generate_file',
+    fetchFile: 'fetch_file',
 };
+// Promotion stages carry `promotionIndex` and a `fileKind` (all but `detail`); review stages carry the export keys.
+export const SELLER_PROMOTION_STAGES = [
+    SELLER_OPERATION_STAGES.detail,
+    SELLER_OPERATION_STAGES.probeFile,
+    SELLER_OPERATION_STAGES.generateFile,
+    SELLER_OPERATION_STAGES.fetchFile,
+];
+export const PROMOTION_GENERATE_OUTCOME_UNKNOWN = 'PROMOTION_GENERATE_OUTCOME_UNKNOWN';
+export const SELLER_PROMOTION_FILE_KINDS = ['eligible', 'participating', 'excluded'];
 export const isSellerOperationStage = (value) => Object.values(SELLER_OPERATION_STAGES).includes(value);
 // A seller export creates, polls and downloads many reports under one signed scope, so the generic
 // single-round-trip ceiling would expire it mid-job. Its executor stops one poll cadence before this

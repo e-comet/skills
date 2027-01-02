@@ -47,3 +47,6 @@ export const unconfirmedSellerRelease = (authorization, cause) => {
         return failure(code, `The extension did not confirm release of ${authorization} before the release deadline.`);
     return failure('SELLER_AUTHORIZATION_RELEASE_FAILED', `The extension did not confirm release of ${authorization}.`);
 };
+export const sellerCompanyReleaseFailure = (authorized, cause) => authorized
+    ? toolFailure(new ToolExecutionError('SELLER_AUTHORIZATION_RELEASE_FAILED', 'The extension could not confirm safe restoration of the seller company. Check which company is active in the Wildberries seller cabinet.', 'extension', false, { cause }))
+    : unconfirmedSellerRelease('the browser-job authorization', cause);

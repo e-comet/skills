@@ -1,6 +1,6 @@
 {
   "name": "dsh-e-comet-skills",
-  "version": "2026.12.9",
+  "version": "2027.1.0",
   "description": "Аналитика своих товаров, настройки рекламы, живые данные Wildberries и отчёты Ozon",
   "icon": "./plugins/e-comet-skills/assets/logo.png",
   "type": "module",

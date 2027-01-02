@@ -1,6 +1,6 @@
 import { hasExactOwnKeys, hasOnlyOwnKeys, hasOwnKeys, isBoundedText, isCanonicalIsoDay, isHttpStatus, isNonNegativeSafeInteger, isOneOf, isRecord, isUnknownArray, UUID_V4, } from '../../../shared/values.mjs';
 import { ARTIFACT_MAX_FILE_BYTES } from '../../../storage/limits.mjs';
-import { COMPARISON_ARCHIVE_MIME_TYPE, COMPARISON_CREATE_OUTCOMES, COMPARISON_FAILURE_CODE, COMPARISON_FILE_STATUSES, COMPARISON_LOCAL_MINUTE_PATTERN, COMPARISON_STAGES, COMPARISON_STREAM_DEADLINE, isSellerOperationStage, parseComparisonArticles, parseComparisonDateBasis, parseComparisonDates, parseComparisonFailure, SELLER_OPERATION_STAGES, } from '../../../transport/extension/wire.mjs';
+import { COMPARISON_ARCHIVE_MIME_TYPE, COMPARISON_CREATE_OUTCOMES, COMPARISON_FAILURE_CODE, COMPARISON_FILE_STATUSES, COMPARISON_LOCAL_MINUTE_PATTERN, COMPARISON_STAGES, COMPARISON_STREAM_DEADLINE, isSellerOperationStage, parseComparisonArticles, parseComparisonDateBasis, parseComparisonDates, parseComparisonFailure, SELLER_OPERATION_STAGES, SELLER_PROMOTION_FILE_KINDS, SELLER_PROMOTION_STAGES, } from '../../../transport/extension/wire.mjs';
 import { comparisonRelayFailureDetails, isComparisonRelayFailureCode } from '../../../transport/failures/vocabulary.mjs';
 import { MAX_BROWSER_JOB_TEXT_LENGTH } from '../../../transport/mcp/limits.mjs';
 // The Seller frames the extension may send and the operations this process may request: today's wire validators.
@@ -18,9 +18,21 @@ const isValidBase64Chunk = (value) => {
 };
 // Parse boundary: an operation or frame payload of any shape, narrowed field by field.
 export const isValidSellerOperation = (value) => {
+    if (isRecord(value) && value.promotionIndex !== undefined) {
+        if (!hasOnlyOwnKeys(value, ['promotionIndex', 'stage', 'fileKind']) || !isNonNegativeSafeInteger(value.promotionIndex))
+            return false;
+        if (!SELLER_PROMOTION_STAGES.includes(value.stage))
+            return false;
+        return value.stage === SELLER_OPERATION_STAGES.detail
+            ? value.fileKind === undefined
+            : SELLER_PROMOTION_FILE_KINDS.includes(value.fileKind);
+    }
     if (!isRecord(value) || !hasOnlyOwnKeys(value, ['exportIndex', 'isAnswered', 'stage', 'reportId']))
         return false;
-    if (!isNonNegativeSafeInteger(value.exportIndex) || typeof value.isAnswered !== 'boolean' || !isSellerOperationStage(value.stage)) {
+    if (!isNonNegativeSafeInteger(value.exportIndex) ||
+        typeof value.isAnswered !== 'boolean' ||
+        !isSellerOperationStage(value.stage) ||
+        SELLER_PROMOTION_STAGES.includes(value.stage)) {
         return false;
     }
     return value.stage === SELLER_OPERATION_STAGES.create

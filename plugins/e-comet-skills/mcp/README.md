@@ -13,8 +13,9 @@ trusted hooks.
 `brokerVersion` and `extension.version` identify different components; version skew alone does not
 establish a failure cause. `extensionConnected:false` means there is no effective extension route; the
 status `code` names the cause observed, not proof of it.
-The released singular Ozon promotion report requires e-Comet extension 1.5.6+ and any authenticated Ozon Seller `/app` page,
-not a Wildberries tab or a specific promotion-overview page. Ozon company context comes only from the
+All signed tools need `browser_job_by_id@1` (extension 1.6.14+) and their own capabilities.
+For example, the single Ozon promotion report capability dates from 1.5.6, but that version cannot resolve job IDs.
+An authenticated Ozon Seller `/app` page suffices for that report. Ozon company context comes only from the
 `sc_company_id` cookie; the extension does not depend on Vue, Vuex, Axios defaults, or a visible company label.
 Feedback is independent of bridge
 and extension readiness; its optional history is bounded current-session history supplied by
@@ -76,8 +77,10 @@ Local tools:
   to 50 phrases, merged by filter; the connected extension must support the job type;
 - `wb_recommendations_by_product` — discovers and executes signed recommendation-shelf requests;
 - `wb_seller_reviews` — exports original WB seller-review XLSX reports through the authenticated seller portal;
-- `wb_seller_list_orgs` — lists WB Seller companies and their canonical IDs for reviews and card comparison.
+- `wb_seller_list_orgs` — lists WB Seller companies and their canonical IDs for reviews, card comparison and promotion files.
 - `wb_seller_card_comparison` — exports the original card-comparison XLSX for a signed set of 2–5 articles in the active or explicitly selected company.
+- `wb_seller_promotion_products` — returns the seller cabinet's own product XLSX files (eligible, participating, excluded)
+  for 1–50 chosen WB promotions through one `browser_job` authorization and one local call; it leaves participation and discounts unchanged;
 - `prepare_e_comet_feedback` — prepares one local e-Comet issue-report archive after explicit user consent;
 - `submit_e_comet_feedback` — uploads one prepared feedback archive with a trusted one-use grant;
 - `ozon_seller_promotion_report` — exports one Ozon Seller promotion analytics XLSX report for one inclusive period;
@@ -108,7 +111,7 @@ Local tools:
 The short `tools/list` catalog routes by intent; `describe_e_comet_tool({name})` returns the full current contract for these signed local tools:
 
 - `wb_product_card`, `wb_search_by_query`, `wb_check_by_query`, `wb_filters_by_query`, `wb_recommendations_by_product`,
-  `wb_seller_list_orgs`, `wb_seller_reviews`, `wb_seller_card_comparison`;
+  `wb_seller_list_orgs`, `wb_seller_reviews`, `wb_seller_card_comparison`, `wb_seller_promotion_products`;
 - `ozon_seller_promotion_report`, `ozon_seller_promotion_reports`, `ozon_seller_analytics_report`,
   `ozon_seller_bestsellers_report`, `ozon_seller_category_trends`, `ozon_search_positions`.
 
@@ -150,6 +153,16 @@ context; opening or summarizing a workbook is a separate explicit action. Artifa
 workbook is limited to 100 MiB and each job to 500 MiB; a completed workbook is never evicted by another export and is
 removed only once its retention has elapsed.
 
+WB promotion files require `seller_promotion_products@1` (extension 1.6.16+).
+Match each promotion's `orgs[].org_id` in `promotion_calendar` to the corresponding org's `wb_supplier_id`.
+For each selected org separately, send `browser_job` a `seller_promotion_products` job with
+`org: {"id": wb_supplier_id}` and 1–50 `promotion_ids` listed for that org, even for the active company.
+Call `wb_seller_promotion_products` with the returned `job_id`. For each promotion the
+cabinet's own detail decides the files; the tool generates each one, fetches it once it is newer than the file the cabinet held
+before, and returns the same private `resource_link` artifacts and limits as above. An item is `complete`, `failed` (its fresh
+files are kept) or `skipped` (`announced`, `ended`, `not_available`, `no_products`, `unsupported_state`, or not reached:
+`rate_limited`, `deadline`, `stopped`); `stopReason` is `rate_limited`, `deadline`, `consecutive_failures` or `entity_changed`.
+
 Ozon downloads likewise return the original XLSX workbooks as private `resource_link` entries rooted in the launching
 host's plugin data. The plugin does not add a workbook reader or converter; the originating agent may use its normal
 file and spreadsheet capabilities when the user asks to inspect a workbook. Files of older releases are left where
@@ -166,7 +179,7 @@ See [Ozon category trends](TROUBLESHOOTING.md#ozon-category-trends).
 build cannot run the report at all, so the tool answers with an explicit outdated-extension diagnosis naming the
 installed version, the minimum supported one, and the update page, instead of asking for the report route to be
 opened. The same code without that diagnosis says only that no ready Ozon route was reachable; it does not
-establish why. Extension 1.5.6+ can use any authenticated Ozon Seller `/app` page, not only the promotion page.
+establish why. Any authenticated Ozon Seller `/app` page can serve the report.
 
 Multiple tasks and hosts can use the browser bridge at the same time. Each MCP process is an independent client of
 the host the browser started, which keeps every client's answers and authorizations apart and releases a closed

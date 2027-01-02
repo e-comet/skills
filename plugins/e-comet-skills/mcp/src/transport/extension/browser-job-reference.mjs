@@ -11,6 +11,7 @@ export const SIGNED_JOB_TYPES = [
     'seller_reviews',
     'seller_card_comparison',
     'seller_list_orgs',
+    'seller_promotion_products',
     'ozon_seller_promotion_report',
     'ozon_seller_promotion_reports',
     'ozon_seller_analytics_report',

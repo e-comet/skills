@@ -21,6 +21,7 @@ export const DESCRIPTOR_RULES = [
     'endpoints',
     'unique_products',
     'seller_exports',
+    'promotion_ids',
     'ozon_descriptor',
     'ozon_items',
     'ozon_canonical',
@@ -166,7 +167,7 @@ const FETCH_GUIDANCE = {
     'SELLER_STATE_UNAVAILABLE:storage_failed': 'The extension could not read or write its seller restoration state. No new seller operation was dispatched. ' +
         `Ask the user to restart the browser, ${AUTHORIZE_REMAINING} If it repeats, offer to report it.`,
     'ENTITY_SELECTION_REQUIRED:comparison_orphan': 'The previous comparison tab is unavailable. In one ready Wildberries Seller tab, ask the seller to select a different company manually and leave it selected. ' +
-        'Ask whether they want to continue before requesting a fresh grant for the requested reviews.',
+        'Ask whether they want to continue before requesting a fresh grant for the requested export.',
     // The extension reads the tokens from the page's storage, whose keys Wildberries has renamed before (2026-09-17): a
     // reason that survives a reload and a sign-in is ours. Accepted residual "A reasonless SELLER_AUTH_UNAVAILABLE gets no
     // step": docs/architecture/residuals/wildberries.md.

@@ -11,10 +11,7 @@ import { jobFailureFromError } from '../../../transport/mcp/job-failure.mjs';
 import { validateCardComparisonGrant } from '../../application/card-comparison-job-limits.mjs';
 import { exportCardComparison } from '../../application/export-card-comparison.mjs';
 import { contract } from '../../contract/card-comparison.contract.mjs';
-import { unconfirmedSellerRelease, withSellerJobLease } from './signed-seller-job.mjs';
-const comparisonReleaseFailure = (authorized, cause) => authorized
-    ? toolFailure(new ToolExecutionError('SELLER_AUTHORIZATION_RELEASE_FAILED', 'The extension could not confirm safe restoration of the seller company. Check which company is active in the Wildberries seller cabinet.', 'extension', false, { cause }))
-    : unconfirmedSellerRelease('the browser-job authorization', cause);
+import { sellerCompanyReleaseFailure, withSellerJobLease } from './signed-seller-job.mjs';
 export const projectCardComparisonReceipt = (result, defaults) => {
     const value = fieldOf(result, 'structuredContent');
     if (!isRecord(value) || !isOneOf(COMPARISON_STAGES, defaults.stage) || (value.ok !== false && fieldOf(result, 'isError') !== true))
@@ -59,7 +56,7 @@ export const createCardComparisonTool = ({ answer, authorization, sellerOperatio
             requestOperation: (operation, handlers, timeout) => sellerOperations.runComparison(operation, handlers, timeout, lease),
             createArchiveWriter,
             signal: shutdownSignal,
-        }), comparisonReleaseFailure);
+        }), sellerCompanyReleaseFailure);
         if (result) {
             const delivered = releaseError ? { ...result, ok: false, releaseError } : result;
             const artifacts = 'artifact' in result && result.artifact ? [result.artifact] : [];

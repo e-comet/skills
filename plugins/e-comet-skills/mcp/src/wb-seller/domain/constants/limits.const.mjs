@@ -10,6 +10,12 @@ export const MAX_SELLER_REVIEW_EXPORTS = 50;
 export const MAX_SELLER_REVIEW_PHYSICAL_REPORTS = 100;
 export const MAX_SELLER_REVIEW_POLLS_PER_REPORT = 100;
 export const MAX_SELLER_REVIEW_DOWNLOAD_ATTEMPTS = 2;
+export const MAX_SELLER_PROMOTION_IDS = 50;
+export const MAX_SELLER_PROMOTION_DETAIL_ATTEMPTS = 2;
+export const MAX_SELLER_PROMOTION_PROBE_ATTEMPTS = 2;
+export const MAX_SELLER_PROMOTION_FETCH_ATTEMPTS = 3;
+// Waits before the second and third file fetch; generation was synchronous in the live check.
+export const PROMOTION_FETCH_WAITS_MS = [3_000, 10_000];
 // Порог приёмки расширения. Здесь он объявлен только ради сверки контракта: применяет его
 // расширение, а агент держит собственный, заведомо больший темп.
 export const MIN_SELLER_OPERATION_INTERVAL_MS = 1000;

@@ -15,8 +15,8 @@ export const pendingComparisonStage = (correlation, id) => {
 const comparisonStreamDone = { stage: 'download_xlsx' };
 /**
  * The Seller state machine over the correlation broker (refactor spec §7.4): one typed seller operation per request,
- * checked against the lease's active scope, its authorization and the attested job type before it is sent; a download
- * streams its workbook through the caller's handlers, in order, and ends with the stream's end.
+ * checked against the lease's active scope, its authorization and the attested job type before it is sent; a download or
+ * a file fetch streams its workbook through the caller's handlers, in order, and ends with the stream's end.
  */
 export const createSellerOperations = ({ correlation, maxPending = MAX_SELLER_REVIEW_PHYSICAL_REPORTS, }) => {
     const reportUnsettled = (kind, requestId, detail) => correlation.reportUnsettled(kind, requestId, detail);
@@ -140,14 +140,22 @@ export const createSellerOperations = ({ correlation, maxPending = MAX_SELLER_RE
         }
         const comparison = isValidComparisonOperation(operation) ? operation : undefined;
         const listOrgs = isValidSellerListOrgsOperation(operation);
-        const jobType = comparison ? 'seller_card_comparison' : listOrgs ? 'seller_list_orgs' : 'seller_reviews';
+        const jobType = comparison
+            ? 'seller_card_comparison'
+            : listOrgs
+                ? 'seller_list_orgs'
+                : fieldOf(operation, 'promotionIndex') !== undefined
+                    ? 'seller_promotion_products'
+                    : 'seller_reviews';
         if (authorizationScope.authorizationId !== authorizationId ||
             authorizationScope.jobType !== jobType ||
             lease?.jobType !== jobType ||
             (!comparison && !listOrgs && !isValidSellerOperation(operation))) {
             return rejectBeforeSend(new ToolExecutionError('SELLER_OPERATION_NOT_ALLOWED', 'Only a valid typed seller operation may be requested through its signed authorization scope.', 'arguments', false));
         }
-        const requiresStreamHandlers = ('stage' in operation && operation.stage === SELLER_OPERATION_STAGES.download) || comparison?.stage === 'download_xlsx';
+        const requiresStreamHandlers = ('stage' in operation &&
+            (operation.stage === SELLER_OPERATION_STAGES.download || operation.stage === SELLER_OPERATION_STAGES.fetchFile)) ||
+            comparison?.stage === 'download_xlsx';
         if (requiresStreamHandlers && !streamHandlers) {
             return rejectBeforeSend(new TypeError('Seller stream handlers must provide onStart, onChunk, and onEnd functions.'));
         }

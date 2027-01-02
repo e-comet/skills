@@ -33,7 +33,8 @@ For `ozon_seller_category_trends` access, category choice or a partial table, fo
 Only on request, sign a new job for `unread` dates. Combine results only when their `source` labels match.
 
 The host-neutral cases (`BRIDGE_*` causes, extension not installed, disabled or not activated, account mismatch,
-`WB_NOT_AUTHENTICATED`, `SELLER_LOGIN_REQUIRED`, `BROWSER_JOB_REJECTED`, `INVALID_TOOL_ARGUMENTS`, `OZON_ROUTE_NOT_READY`), the
+`WB_NOT_AUTHENTICATED`, `SELLER_LOGIN_REQUIRED`, `BROWSER_JOB_REJECTED`, `INVALID_TOOL_ARGUMENTS`, `OZON_ROUTE_NOT_READY`, and for `wb_seller_promotion_products` `PROMOTION_FILE_NOT_READY`,
+`PROMOTION_FILE_REFUSED`, `ENTITY_NOT_AVAILABLE`, `SELLER_CONTEXT_CHANGED`, `SELLER_ENTITY_CHANGED`), the
 extension rules, the answer order, plain examples and common mistakes are in
 [TROUBLESHOOTING.md](../../mcp/TROUBLESHOOTING.md): read it before concluding, and give its action when a row
 matches. Its owner rule decides the report: a cause owned by the user or an administrator ends with the action and no

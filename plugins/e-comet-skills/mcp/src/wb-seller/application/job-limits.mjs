@@ -6,8 +6,8 @@ import { MAX_SELLER_REVIEW_EXPORTS, MAX_SELLER_REVIEW_PHYSICAL_REPORTS } from '.
 // Parse boundary: a signed descriptor as the extension attested it; the checks below read it field by field.
 const validJobTimeout = (timeout) => timeout === undefined || validTimeout(timeout);
 // Each broken limit names its closed rule (DESCRIPTOR_RULES in transport/failures); the message stays in the log only.
-const brokenRule = (rule, message) => Object.assign(new Error(message), { rule });
-const invalidDescriptor = (cause) => {
+export const brokenRule = (rule, message) => Object.assign(new Error(message), { rule });
+export const invalidDescriptor = (cause) => {
     const error = new ToolExecutionError('BROWSER_JOB_DESCRIPTOR_INVALID', 
     // The same job is signed the same way, so another authorization fails the same way.
     'The signed browser job descriptor is invalid; this is an e-Comet defect. Offer to report it; do not request another authorization for the same job.', 'authorization', false, { cause: cause instanceof Error ? cause : new Error(String(cause)) });
@@ -16,8 +16,8 @@ const invalidDescriptor = (cause) => {
         error.details = { rule };
     return error;
 };
-const boundedText = (value) => isBoundedText(value, MAX_BROWSER_JOB_TEXT_LENGTH);
-const validSellerOrg = (org) => {
+export const boundedText = (value) => isBoundedText(value, MAX_BROWSER_JOB_TEXT_LENGTH);
+export const validSellerOrg = (org) => {
     if (org === undefined)
         return true;
     if (!isRecord(org))

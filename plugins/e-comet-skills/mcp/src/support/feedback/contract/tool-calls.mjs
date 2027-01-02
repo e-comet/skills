@@ -61,7 +61,7 @@ export const REMOTE_E_COMET_TOOL_NAMES = [
     'autopilot_merge_comments',
     'update_autopilot_merge_comments',
     'delete_autopilots',
-    'reset_autopilots',
+    'unlink_autopilots',
     'upload_ozon_market_report',
     'query_ozon_market_reports',
     'ab_tests',
@@ -75,4 +75,5 @@ export const REMOTE_E_COMET_TOOL_NAMES = [
     'product_rating_history',
     'update_orgs',
     'autopilot_phrase_stats',
+    'promotion_calendar',
 ];

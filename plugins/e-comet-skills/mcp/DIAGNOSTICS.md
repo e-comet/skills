@@ -56,6 +56,43 @@ tokens from the page's storage, whose keys Wildberries has renamed before): repe
 without changing the outcome. `header_too_long` (the sign-in data exceeds the extension's own limit) and
 `reader_failed` are e-Comet defects to report at once.
 
+### Promotion product files
+
+`wb_seller_promotion_products` (signed job `seller_promotion_products`) runs in the same cabinet tab and shares the
+Seller codes above. One `exports` item per signed promotion, in signed order: `promotionId`, `status`
+(`complete`, `failed`, `skipped`), the cabinet's `counts`, and `files` (one or two of `eligible`, `participating`,
+`excluded`, each `complete` with an `artifact` or `failed` with an `error`). A failed item keeps its fresh files, and its
+`error` is its first failed file's. Generating a file leaves participation and prices unchanged.
+`inPromoActionTotal` counts products already participating and can be positive before the start.
+`participating` and `excluded` count products on the auto-discount lists (`null` when absent).
+Even an excluded file can contain products already participating. Check «Товар уже участвует в акции» for each row.
+`ENTITY_NOT_AVAILABLE` stops the job when the signed org is unavailable in the connected WB session.
+Keep the org selected by the calendar and check access to that company before a new job.
+
+- A skipped item's `reason` for its own state (no failure, no repeat): `announced` (the product list appears closer to the
+  start), `ended`, `not_available` (the cabinet shows this seller no such promotion, or Wildberries refused its detail),
+  `no_products`, `unsupported_state` (a state e-Comet does not handle: offer a report). `rate_limited`, `deadline` and
+  `stopped` mean the promotion was not reached; `stopReason` or the last failed promotion's error says why.
+- `stopReason`: `rate_limited` (the cabinet answered HTTP 429), `deadline` (the job outlasted its authorization: smaller
+  jobs), `consecutive_failures` (three promotions in a row failed), `entity_changed`. Each ends the job; a new job for
+  the rest follows only on the user's decision.
+- `PROMOTION_FILE_NOT_READY` (`retryable:true`): after generation Wildberries gave no file newer than the one the cabinet
+  held before, within the waits. Generating changes nothing, so a new job for that promotion is safe on the user's word.
+- `PROMOTION_FILE_REFUSED` (`retryable:false`): Wildberries refused to generate that file (`details.wbRefused:true`);
+  nothing changed, and the job goes on with the next file.
+- `SELLER_CONTEXT_CHANGED` during an operation stops the job and preserves completed files. The tab may have closed
+  or the company may have changed. Ask the seller to check the tab and active company before requesting another job.
+- `SELLER_ENTITY_CHANGED` with `stopReason:"entity_changed"`: the company was switched in the cabinet during the job.
+  Finished workbooks are kept; the user does not switch companies until the job ends, then a new job for the rest.
+- `PROMOTION_GENERATE_OUTCOME_UNKNOWN` is an extension answer, not a tool result: the generation may or may not have
+  happened. The MCP treats it like success and settles the file by fetching it, so it shows only as diagnostics. The
+  extension's `SELLER_PROMOTION_ID_MISMATCH` (a detail of another promotion) and `SELLER_PROBE_BASELINE_INVALID`
+  (an unparsable upload date) reach the MCP as `SELLER_RESPONSE_INVALID`. When the error's details carry an
+  `httpStatus` or `wbRefused:true`, it is Wildberries' answer; without either, an answer e-Comet does not recognize, an
+  e-Comet defect to report.
+- A detail answered 401/403 is `SELLER_CABINET_UNAUTHORIZED` and stops the job as in reviews; the page cannot tell a
+  foreign promotion from a session problem.
+
 ## Existing status contract
 
 | Field | Producer and exact meaning | Inference boundary / next discriminating check |
@@ -562,9 +599,10 @@ Each failure below gives its next step and owner in the message; the closed fiel
 reports. An extension or answer without the field keeps the earlier message. No field carries a token, header value,
 marketplace body or seller data.
 
-- For buyer jobs and review packages, `BROWSER_JOB_REAUTHORIZATION_REQUIRED` has `details.reason`: `expired` (one authorization lasts at most 10 minutes for
-  WB jobs, so split the remaining work into smaller jobs, one authorization each), `route_changed` (the bridge
+- For buyer jobs and review packages, `BROWSER_JOB_REAUTHORIZATION_REQUIRED` has `details.reason`: `expired` (the local authorization lasts at most 10 minutes
+  for WB buyer jobs and one hour for review exports, bounded by the signed expiry), `route_changed` (the bridge
   connection changed: one fresh authorization for the remaining work), or `released` (the job had already ended).
+  After expiry, split the remaining work into smaller jobs with one authorization each if the user chooses to continue.
 - A WB job stopped mid-run by an authorization or extension failure adds `details.completed` (WB requests answered;
   their rows are in `resultPath` when it is present) and `details.pending` (signed requests not answered; an upper bound
   for `wb_check_by_query` and `wb_recommendations_by_product`, which stop early on empty pages, and for

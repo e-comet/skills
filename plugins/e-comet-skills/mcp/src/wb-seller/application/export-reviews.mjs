@@ -3,6 +3,7 @@ import { fieldOf, isUnknownArray } from '../../shared/values.mjs';
 import { SELLER_OPERATION_STAGES } from '../../transport/extension/wire.mjs';
 import { LOCAL_STORAGE_MESSAGES, artifactFailureDetails, artifactFailureMessage, closedFailureDetails, } from '../../transport/failures/vocabulary.mjs';
 import { validateAuthorizedJobLimits } from './job-limits.mjs';
+import { createPacedSellerRequest, delay } from './seller-pacing.mjs';
 import { MAX_CONSECUTIVE_SELLER_EXPORT_FAILURES, MAX_CONSECUTIVE_SELLER_POLL_FAILURES, MIN_SELLER_OPERATION_AGENT_INTERVAL_MS, MAX_SELLER_REVIEW_DOWNLOAD_ATTEMPTS, MAX_SELLER_REVIEW_POLLS_PER_REPORT, SELLER_DOWNLOAD_TIMEOUT_MS, SELLER_JOB_MAX_DURATION_MS, } from '../domain/constants/limits.const.mjs';
 const SELLER_XLSX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const SELLER_ABORT_CODES = new Set([
@@ -60,7 +61,7 @@ const sellerArtifactName = (sellerExport) => {
     return `wb-reviews-${sellerExport.product_id ?? 'all-products'}-${sellerExport.section}-${period}-${ratings}-${content}.xlsx`;
 };
 // Parse boundary: a failure may be anything an operation or a writer threw; only a coded error keeps its fields.
-const sellerError = (error, fallbackCode, fallbackMessage, stage = 'execution', retryable = false) => {
+export const sellerError = (error, fallbackCode, fallbackMessage, stage = 'execution', retryable = false) => {
     if (error instanceof ToolExecutionError) {
         const details = closedFailureDetails(error.details);
         return {
@@ -106,7 +107,7 @@ const hasCodeIn = (codes, error) => {
     return typeof code === 'string' && codes.has(code);
 };
 // Parse boundary: whatever an operation or a writer threw.
-const abortsSellerPackage = (error) => {
+export const abortsSellerPackage = (error) => {
     const stage = fieldOf(error, 'stage');
     return stage === 'storage' && fieldOf(error, 'retryable') === false
         ? true
@@ -134,7 +135,95 @@ const reportStatusFromPoll = (response, reportId) => {
         ? fieldOf(reports.find((report) => fieldOf(report, 'reportId') === reportId), 'status')
         : undefined;
 };
-const delay = (milliseconds) => milliseconds > 0 ? new Promise((resolve) => setTimeout(resolve, milliseconds)) : Promise.resolve();
+export const receiveSellerWorkbook = async ({ send, createArtifactWriter, fileName, jobBudget, }) => {
+    let writer;
+    let artifact;
+    // Ownership is per attempt: cancelling a later export must never invalidate an
+    // earlier accepted XLSX. A completion arriving after cancellation is fenced;
+    // an already accepted completion survives a later enclosing transport failure.
+    const writerController = new AbortController();
+    let activeHandlers = 0;
+    const withWriterOwnership = async (operation) => {
+        activeHandlers += 1;
+        try {
+            writerController.signal.throwIfAborted();
+            return await operation();
+        }
+        finally {
+            activeHandlers -= 1;
+        }
+    };
+    try {
+        const response = await send({
+            onStart: () => withWriterOwnership(async () => {
+                if (writer)
+                    throw new Error('Seller artifact stream started more than once');
+                writer = await createArtifactWriter({
+                    fileName,
+                    mimeType: SELLER_XLSX_MIME_TYPE,
+                    signal: writerController.signal,
+                    jobBudget,
+                });
+                if (writerController.signal.aborted) {
+                    try {
+                        await writer.abort();
+                    }
+                    catch {
+                        console.error('ARTIFACT_CLEANUP_FAILED: Deferred WB workbook cleanup failed.');
+                    }
+                    writerController.signal.throwIfAborted();
+                }
+            }),
+            onChunk: (index, data) => withWriterOwnership(async () => {
+                if (!writer)
+                    throw new Error('Seller artifact stream chunk arrived before start');
+                await writer.appendChunk(index, data);
+            }),
+            onEnd: ({ size, sha256 }) => withWriterOwnership(async () => {
+                if (!writer)
+                    throw new Error('Seller artifact stream ended before start');
+                const completed = await writer.complete({ size, sha256 });
+                writerController.signal.throwIfAborted();
+                artifact = completed;
+            }),
+        });
+        if (artifact)
+            return { artifact };
+        if (!writer && activeHandlers === 0) {
+            // A stream start arriving after this answer must find the attempt closed.
+            writerController.abort();
+            return { response };
+        }
+        throw new Error('Seller artifact stream completed without publishing an artifact');
+    }
+    catch (error) {
+        if (artifact)
+            return { artifact };
+        writerController.abort(error);
+        if (activeHandlers > 0) {
+            // The real writer marks cancellation synchronously and owns cleanup behind
+            // its write chain. Keep that cleanup caught without holding the public result
+            // hostage to a filesystem operation. Do not retry while old I/O is outstanding.
+            if (writer)
+                writer.abort().catch(() => {
+                    console.error('ARTIFACT_CLEANUP_FAILED: Deferred WB workbook cleanup failed.');
+                });
+            return { error, stop: true };
+        }
+        if (writer) {
+            try {
+                await writer.abort();
+            }
+            catch (cleanupError) {
+                return {
+                    error: new ToolExecutionError('ARTIFACT_CLEANUP_FAILED', 'The partial seller workbook could not be removed safely.', 'storage', false, { cause: new AggregateError([error, cleanupError], 'Download and artifact cleanup both failed') }),
+                    stop: true,
+                };
+            }
+        }
+        return { error, stop: false };
+    }
+};
 /**
  * Executes a signed seller-review report workflow. The extension has already validated
  * the descriptor; this executor only expands its immutable scope into physical reports.
@@ -165,21 +254,9 @@ pollIntervalMs = 3000, minSellerOperationIntervalMs = MIN_SELLER_OPERATION_AGENT
             retryable: true,
         },
     });
-    let lastSellerOperationSentAt;
     // The poll cadence only ever covered poll-to-poll. Create-to-first-poll, poll-to-download and
     // export-to-export had no pacing at all, which is what let a package burst at the cabinet.
-    const pacedRequestSellerOperation = async (...args) => {
-        if (lastSellerOperationSentAt !== undefined) {
-            // Date.now is not monotonic: an NTP correction or a VM resume can step it backwards, and an
-            // unclamped remainder would then sleep past the signed token instead of pacing by it.
-            const elapsedMs = Math.max(0, now() - lastSellerOperationSentAt);
-            const waitMs = minSellerOperationIntervalMs - elapsedMs;
-            if (waitMs > 0)
-                await delayFn(waitMs);
-        }
-        lastSellerOperationSentAt = now();
-        return requestSellerOperation(...args);
-    };
+    const pacedRequestSellerOperation = createPacedSellerRequest(requestSellerOperation, minSellerOperationIntervalMs, now, delayFn);
     // Any other job type fails the check.
     const { job } = validateAuthorizedJobLimits(authorization);
     const physicalExports = normalizeSellerExports(job.exports);
@@ -344,93 +421,31 @@ pollIntervalMs = 3000, minSellerOperationIntervalMs = MIN_SELLER_OPERATION_AGENT
             // The reserve covers every attempt, but a first attempt that ran long can still eat it.
             if (attempt > 0 && deadlineExceeded())
                 break;
-            let writer;
-            // Ownership is per attempt: cancelling a later export must never invalidate an
-            // earlier accepted XLSX. A completion arriving after cancellation is fenced;
-            // an already accepted completion survives a later enclosing transport failure.
-            const writerController = new AbortController();
-            let activeHandlers = 0;
-            const withWriterOwnership = async (operation) => {
-                activeHandlers += 1;
-                try {
-                    writerController.signal.throwIfAborted();
-                    return await operation();
-                }
-                finally {
-                    activeHandlers -= 1;
-                }
-            };
-            try {
-                await pacedRequestSellerOperation({ exportIndex, isAnswered: sellerExport.isAnswered, stage: SELLER_OPERATION_STAGES.download, reportId }, {
-                    onStart: () => withWriterOwnership(async () => {
-                        if (writer)
-                            throw new Error('Seller artifact stream started more than once');
-                        writer = await createArtifactWriter({
-                            fileName: sellerArtifactName(sellerExport),
-                            mimeType: SELLER_XLSX_MIME_TYPE,
-                            signal: writerController.signal,
-                            jobBudget,
-                        });
-                        if (writerController.signal.aborted) {
-                            try {
-                                await writer.abort();
-                            }
-                            catch {
-                                console.error('ARTIFACT_CLEANUP_FAILED: Deferred WB workbook cleanup failed.');
-                            }
-                            writerController.signal.throwIfAborted();
-                        }
-                    }),
-                    onChunk: (index, data) => withWriterOwnership(async () => {
-                        if (!writer)
-                            throw new Error('Seller artifact stream chunk arrived before start');
-                        await writer.appendChunk(index, data);
-                    }),
-                    onEnd: ({ size, sha256 }) => withWriterOwnership(async () => {
-                        if (!writer)
-                            throw new Error('Seller artifact stream ended before start');
-                        const completed = await writer.complete({ size, sha256 });
-                        writerController.signal.throwIfAborted();
-                        artifact = completed;
-                    }),
-                }, downloadTimeoutMs);
-                if (!artifact)
-                    throw new Error('Seller artifact stream completed without publishing an artifact');
+            const received = await receiveSellerWorkbook({
+                send: (handlers) => pacedRequestSellerOperation({ exportIndex, isAnswered: sellerExport.isAnswered, stage: SELLER_OPERATION_STAGES.download, reportId }, handlers, downloadTimeoutMs),
+                createArtifactWriter,
+                fileName: sellerArtifactName(sellerExport),
+                jobBudget,
+            });
+            if ('artifact' in received) {
+                artifact = received.artifact;
                 break;
             }
-            catch (error) {
-                downloadError = error;
-                if (artifact)
-                    break;
-                writerController.abort(error);
-                if (activeHandlers > 0) {
-                    // The real writer marks cancellation synchronously and owns cleanup behind
-                    // its write chain. Keep that cleanup caught without holding the public result
-                    // hostage to a filesystem operation. Do not retry while old I/O is outstanding.
-                    if (writer)
-                        writer.abort().catch(() => {
-                            console.error('ARTIFACT_CLEANUP_FAILED: Deferred WB workbook cleanup failed.');
-                        });
-                    packageAborted = true;
-                    break;
-                }
-                if (writer) {
-                    try {
-                        await writer.abort();
-                    }
-                    catch (cleanupError) {
-                        downloadError = new ToolExecutionError('ARTIFACT_CLEANUP_FAILED', 'The partial review workbook could not be removed safely.', 'storage', false, { cause: new AggregateError([error, cleanupError], 'Download and artifact cleanup both failed') });
-                        packageAborted = true;
-                        break;
-                    }
-                }
-                // The same completed workbook cannot shrink on another download attempt.
-                if (error instanceof ToolExecutionError && error.code === 'ARTIFACT_TOO_LARGE')
-                    break;
-                if (abortsSellerPackage(error)) {
-                    packageAborted = true;
-                    break;
-                }
+            if ('response' in received) {
+                downloadError = new Error('Seller artifact stream completed without publishing an artifact');
+                continue;
+            }
+            downloadError = received.error;
+            if (received.stop) {
+                packageAborted = true;
+                break;
+            }
+            // The same completed workbook cannot shrink on another download attempt.
+            if (received.error instanceof ToolExecutionError && received.error.code === 'ARTIFACT_TOO_LARGE')
+                break;
+            if (abortsSellerPackage(received.error)) {
+                packageAborted = true;
+                break;
             }
         }
         if (artifact) {

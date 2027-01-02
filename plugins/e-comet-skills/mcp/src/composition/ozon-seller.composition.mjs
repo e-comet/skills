@@ -17,6 +17,7 @@ import { BUYER_JOB_TYPES } from '../wb-client/domain/constants/descriptors.const
 import { validateCardComparisonGrant } from '../wb-seller/application/card-comparison-job-limits.mjs';
 import { validateListOrgsGrant } from '../wb-seller/application/list-orgs-job-limits.mjs';
 import { validateAuthorizedJobLimits as validateSellerJobLimits } from '../wb-seller/application/job-limits.mjs';
+import { validatePromotionProductsJobLimits } from '../wb-seller/application/promotion-job-limits.mjs';
 // The buyer, filters and seller descriptor checks an Ozon job reads for a foreign signed job (ozon-seller's foreign-jobs
 // port): each context checks its own job types.
 export const foreignJobs = {
@@ -36,6 +37,10 @@ export const foreignJobs = {
         }
         if (jobType === 'seller_list_orgs') {
             validateListOrgsGrant(authorization);
+            return true;
+        }
+        if (jobType === 'seller_promotion_products') {
+            validatePromotionProductsJobLimits(authorization);
             return true;
         }
         return false;

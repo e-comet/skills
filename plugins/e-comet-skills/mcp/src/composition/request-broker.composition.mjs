@@ -17,6 +17,7 @@ import { pendingComparisonStage, SELLER_OPERATION } from '../wb-seller/out/exten
 const LONG_SCOPE_JOB_TYPES = [
     'seller_reviews',
     'seller_card_comparison',
+    'seller_promotion_products',
     'ozon_seller_promotion_reports',
     'ozon_seller_analytics_report',
     'ozon_seller_bestsellers_report',
